@@ -15,10 +15,13 @@ test('the collection has 240+ recipes with unique ids and names',()=>{
 });
 
 test('every recipe has complete nutrition and a sensible per-serving size',()=>{
+ // Dinners make 4 servings, breakfasts and snacks 2, each with its own portion range.
+ const range={dinner:[350,800,18],breakfast:[300,650,20],snack:[150,400,10]};
  for(const r of list){
-  const kcal=r.kcal/4,protein=r.protein/4;
-  assert.ok(kcal>=350&&kcal<=800,r.name+' kcal '+kcal);
-  assert.ok(protein>=18,r.name+' protein '+protein);
+  const [lo,hi,minProtein]=range[r.meal];
+  const kcal=r.kcal/r.servings,protein=r.protein/r.servings;
+  assert.ok(kcal>=lo&&kcal<=hi,r.name+' kcal '+kcal);
+  assert.ok(protein>=minProtein,r.name+' protein '+protein);
   assert.ok([r.carbs,r.fat,r.fibre].every(v=>Number.isFinite(v)&&v>=0),r.name);
   // Protein and fat calories can't exceed the total, give or take rounding in the reference values.
   assert.ok(r.protein*4+r.fat*9<=r.kcal*1.08,r.name+' macros add up');
@@ -38,14 +41,17 @@ test('every recipe has a numbered method and parseable ingredients',()=>{
   assert.ok(steps.length>=3,r.name);
   steps.forEach((s,i)=>assert.ok(s.startsWith((i+1)+'. '),r.name+' step '+(i+1)));
   assert.ok(['Rice','Chapati','Pasta','Other'].includes(r.base),r.name);
-  assert.ok(r.mins>=10&&r.mins<=60,r.name);
+  assert.ok(r.mins>=5&&r.mins<=60,r.name);
   for(const i of r.ingredients)assert.ok(i.amount>0&&['g','ml','pcs'].includes(i.unit),r.name+' '+i.name);
  }
 });
 
 test('filters cover every tag and search looks at ingredients too',()=>{
  for(const [tag] of COLLECTION_TAGS)assert.ok(filterCollection(list,{tag}).length>=4,'tag '+tag);
- assert.equal(filterCollection(list,{tag:'all'}).length,list.length);
+ assert.equal(filterCollection(list,{tag:'all',meal:'any'}).length,list.length);
+ assert.equal(filterCollection(list,{tag:'all'}).length,list.filter(r=>r.meal==='dinner').length,'dinners by default');
+ assert.equal(filterCollection(list,{meal:'breakfast'}).length,50);
+ assert.equal(filterCollection(list,{meal:'snack'}).length,40);
  assert.ok(filterCollection(list,{tag:'vegan'}).every(r=>r.tags.includes('vegetarian')));
  assert.ok(filterCollection(list,{tag:'beef-turkey'}).every(r=>!r.tags.includes('chicken')));
  assert.ok(filterCollection(list,{region:'indian'}).length>=50);
@@ -102,7 +108,7 @@ test('vegan recipes contain no animal products, vegetarian none with meat or fis
  const animal=/\b(eggs?|egg white|yoghurt|milk|butter|ghee|paneer|cheese|feta|mozzarella|parmesan|halloumi|honey|fish sauce|curd)\b/i;
  const meat=/chicken|beef|lamb|turkey|prawn|salmon|tuna|mackerel|white fish|fish sauce/i;
  for(const r of list){
-  const names=r.ingredients.map(i=>i.name.replace(/peanut butter|coconut milk/gi,''));
+  const names=r.ingredients.map(i=>i.name.replace(/peanut butter|coconut milk|oat milk/gi,''));
   if(r.tags.includes('vegan'))assert.ok(!names.some(n=>animal.test(n)),r.name+': '+names.filter(n=>animal.test(n)));
   if(r.tags.includes('vegetarian'))assert.ok(!names.some(n=>meat.test(n)),r.name);
  }

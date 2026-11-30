@@ -62,7 +62,18 @@ const custom={
  almonds:[579,21.2,21.6,49.9,12.5],
  'fish sauce':[35,5,3.6,0,0],
  'tamarind paste':[239,2.8,62.5,0.6,5.1],
- 'dry oats':[389,16.9,66.3,6.9,10.6]
+ 'dry oats':[389,16.9,66.3,6.9,10.6],
+ // v3.13 breakfasts and snacks
+ 'mixed berries':[50,0.8,12,0.3,3.5],
+ strawberries:[32,0.7,7.7,0.3,2],
+ 'roasted chana':[369,22.5,58,5.2,17],
+ makhana:[347,9.7,76.9,0.1,14.5],
+ 'chia seeds':[486,16.5,42.1,30.7,34.4],
+ 'pumpkin seeds':[559,30.2,10.7,49,6],
+ walnuts:[654,15.2,13.7,65.2,6.7],
+ dates:[282,2.5,75,0.4,8],
+ cocoa:[228,19.6,57.9,13.7,37],
+ 'oat milk':[46,1,6.6,1.5,0.8]
 };
 const alias={
  'whole wheat flour atta':'atta','atta flour':'atta',
@@ -87,7 +98,8 @@ const alias={
  'plain yoghurt':'curd','red onion':'onion','green beans':'beans','mushrooms':'mushroom',
  'bell peppers':'capsicum','roasted peanuts':'peanuts','rolled oats':'oats',
  'aubergine':'brinjal','okra':'okra','butternut squash':'pumpkin','green cabbage':'cabbage','cauliflower':'cauliflower',
- 'grated coconut':'coconut','plain flour':'atta','semolina':'rava','flattened rice':'poha','green chillies':'capsicum'
+ 'grated coconut':'coconut','plain flour':'atta','semolina':'rava','flattened rice':'poha','green chillies':'capsicum',
+ 'cinnamon':'spices','fox nuts':'makhana','berries':'mixed berries'
 };
 const byName=new Map();
 for(const [k,v] of Object.entries(INGREDIENT_REFERENCE))byName.set(normal(k),v);
@@ -97,7 +109,7 @@ for(const [k,v] of Object.entries(alias)) {
  if(entry)byName.set(normal(k),entry);
 }
 const pieceWeights={'egg':50,'eggs':50,'whole wheat tortilla':45,'whole wheat tortillas':45};
-const liquids=new Set(['milk','coconut water','buttermilk','water']);
+const liquids=new Set(['milk','coconut water','buttermilk','water','oat milk']);
 export function estimateBatchNutrition(ingredients) {
  if(!Array.isArray(ingredients)||!ingredients.length||ingredients.length>60)throw new Error('Enter 1–60 ingredients first.');
  const totals={kcal:0,protein:0,carbs:0,fat:0,fibre:0},missing=[];

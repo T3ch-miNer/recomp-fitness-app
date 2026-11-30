@@ -1,7 +1,8 @@
 import {FOOD_ITEMS,nutrientsForGrams} from './food-db.js';
 import {estimateBatchNutrition} from './recipe-estimates.js';
 import {confirmStandalone,showCopyPanel} from './confirmation-dialog.js';
-import {recipeCollection,filterCollection,recipeFromCollection,COLLECTION_TAGS,COLLECTION_REGIONS} from './recipe-collection.js';
+import {recipeCollection,filterCollection,recipeFromCollection,COLLECTION_TAGS,COLLECTION_REGIONS,MEALS} from './recipe-collection.js';
+import {MEAL_PLANS,buildMealPlan,planDailyAverage} from './meal-plans.js';
 const COLLECTION_PAGE=30;
 // Recomp recipe book and weekly batch-cooking planner.
 // Data lives in the existing app state, so device backups and cloud snapshots include it.
@@ -86,6 +87,9 @@ function ensure(state) {
  const p=state.recipePlanner;
  if(!Array.isArray(p.recipes))p.recipes=[];
  if(!p.weeks||typeof p.weeks!=='object')p.weeks={};
+ // v3.13: breakfast and snack plans sit beside the dinner plan, one recipe id per day.
+ if(!p.breakfasts||typeof p.breakfasts!=='object')p.breakfasts={};
+ if(!p.snacks||typeof p.snacks!=='object')p.snacks={};
  if(!p.stock||typeof p.stock!=='object')p.stock={};
  if(typeof p.exclusions!=='string')p.exclusions=defaultExclusions;
  if(!Number.isFinite(p.rahulShare))p.rahulShare=57;
@@ -105,9 +109,15 @@ export function avoidedIngredients(recipe,exclusions) {
  }).map(x=>x.name);
 }
 const recipeById=(p,idValue)=>p.recipes.find(x=>x.id===idValue);
+// Which meal a recipe is for. Older and custom recipes are dinners (four servings).
+export const mealOf=r=>r?.meal==='breakfast'||r?.meal==='snack'?r.meal:'dinner';
+export const servingsOf=r=>Number(r?.servings)>0?Number(r.servings):mealOf(r)==='dinner'?4:2;
+export const SLOT_STORE=Object.freeze({breakfast:'breakfasts',dinner:'weeks',snack:'snacks'});
+const SLOT_NAME={breakfast:'Breakfast',dinner:'Dinner',snack:'Snack'};
+const slotPlan=(p,slot,week)=>p[SLOT_STORE[slot]]?.[week]||[];
 export function groceryItems(p,week) {
  const totals=new Map();
- for(const key of p.weeks[week]||[]) {
+ for(const key of [...(p.breakfasts?.[week]||[]),...(p.weeks[week]||[]),...(p.snacks?.[week]||[])]) {
   const recipe=recipeById(p,key);
   if(!recipe)continue;
   for(const item of recipe.ingredients) {
@@ -121,21 +131,24 @@ export function groceryItems(p,week) {
  return [...totals.values()].sort((a,b)=>a.name.localeCompare(b.name));
 }
 const stockKey=(item)=>normal(item.name)+'|'+item.unit;
+const num=v=>Math.round(Number(v)||0).toLocaleString('en-GB');
 const amountText = v => Number.isInteger(v)?String(v):v.toFixed(1).replace(/\.0$/,'');
 const shoppingText=(p,week)=>{
  const skipped=p.stock[week]||[];
- return 'Recomp groceries · '+shortDate(week)+'–'+shortDate(addDays(week,6))+'\n'+groceryItems(p,week).filter(item=>!skipped.includes(stockKey(item))).map(i=>'☐ '+amountText(i.amount)+' '+i.unit+' '+i.name).join('\n')+'\n\nQuantities cover all planned four-serving dinner batches. Check what is already at home.';
+ return 'Recomp groceries · '+shortDate(week)+'–'+shortDate(addDays(week,6))+'\n'+groceryItems(p,week).filter(item=>!skipped.includes(stockKey(item))).map(i=>'☐ '+amountText(i.amount)+' '+i.unit+' '+i.name).join('\n')+'\n\nQuantities cover every planned breakfast, dinner batch and snack. Check what is already at home.';
 };
 const completeNutrition=r=>['kcal','protein','carbs','fat','fibre'].every(k=>Number.isFinite(r[k])&&r[k]>=0)&&r.kcal>0&&r.protein>0;
 const estimate=(r,p,person)=>{
  const share=person==='Rahul'?p.rahulShare/100:(100-p.rahulShare)/100;
- return Object.fromEntries(['kcal','protein','carbs','fat','fibre'].map(k=>{const total=k==='kcal'?Math.round(r[k]/2):Math.round(r[k]/2*10)/10;
+ // A dinner batch is two two-person meals (dinner and next-day lunch); breakfasts and snacks are one.
+ const meals=servingsOf(r)/2;
+ return Object.fromEntries(['kcal','protein','carbs','fat','fibre'].map(k=>{const total=k==='kcal'?Math.round(r[k]/meals):Math.round(r[k]/meals*10)/10;
   const rahul=k==='kcal'?Math.round(total*p.rahulShare/100):Math.round(total*p.rahulShare/10)/10;
   return [k,person==='Rahul'?rahul:Math.round((total-rahul)*10)/10];}));
 };
 export function openMealPlanner({state,save,log,notify}) {
  const p=ensure(state);
- let week=monday(new Date()),view='week',editing=null,showAvoided=false,query='',catalogueQuery='',message='',collectionTag='all',collectionQuery='',collectionRegion='all',collectionLimit=COLLECTION_PAGE;
+ let week=monday(new Date()),view='week',editing=null,showAvoided=false,query='',catalogueQuery='',message='',collectionTag='all',collectionQuery='',collectionRegion='all',collectionLimit=COLLECTION_PAGE,collectionMeal='dinner';
  const overlay=document.createElement('div');overlay.className='mp-overlay';
  overlay.setAttribute('role','presentation');document.body.appendChild(overlay);
  const focusBefore=document.activeElement;
@@ -144,29 +157,62 @@ export function openMealPlanner({state,save,log,notify}) {
  document.addEventListener('keydown',keys);
  const button=(action,label,props='')=>'<button type="button" '+(props.includes('class=')?props:'class="mp-button" '+props)+' data-mp="'+action+'">'+label+'</button>';
  const activePlan=()=>p.weeks[week]||Array(7).fill('');
- const card=r=>'<article class="mp-card"><div class="mp-between"><div><b>'+e(r.name)+'</b><div class="mp-muted">'+e(r.base)+' · '+Number(r.mins||30)+' min · 4 servings</div></div><div class="mp-actions">'+button('edit','Edit','data-id="'+e(r.id)+'"')+button('remove','Delete','data-id="'+e(r.id)+'"')+'</div></div><div class="mp-muted">'+r.ingredients.length+' ingredients'+(r.kcal?' · approx. '+r.kcal+' kcal per batch':'')+'</div>'+(avoidedIngredients(r,p.exclusions).length?'<div class="mp-alert">Contains: '+e(avoidedIngredients(r,p.exclusions).join(', '))+'</div>':'')+'</article>';
+ const card=r=>'<article class="mp-card"><div class="mp-between"><div><b>'+e(r.name)+'</b><div class="mp-muted">'+SLOT_NAME[mealOf(r)]+' · '+e(r.base)+' · '+Number(r.mins||30)+' min · '+servingsOf(r)+' servings</div></div><div class="mp-actions">'+button('edit','Edit','data-id="'+e(r.id)+'"')+button('remove','Delete','data-id="'+e(r.id)+'"')+'</div></div><div class="mp-muted">'+r.ingredients.length+' ingredients'+(r.kcal?' · approx. '+r.kcal+' kcal per batch':'')+'</div>'+(avoidedIngredients(r,p.exclusions).length?'<div class="mp-alert">Contains: '+e(avoidedIngredients(r,p.exclusions).join(', '))+'</div>':'')+'</article>';
+ const SLOT_LABEL={breakfast:'Breakfast',dinner:'Dinner',snack:'Snack'};
+ // One meal slot for one day: choose a recipe, see the portion, log it.
+ function slotRow(slot,i){
+  const plan=slotPlan(p,slot,week),chosen=recipeById(p,plan[i]);
+  const choices=p.recipes.filter(r=>mealOf(r)===slot&&(showAvoided||!avoidedIngredients(r,p.exclusions).length||r.id===plan[i]));
+  const options=choices.map(r=>'<option value="'+e(r.id)+'" '+(r.id===plan[i]?'selected':'')+'>'+e(r.name)+(avoidedIngredients(r,p.exclusions).length?' ⚠':'')+'</option>').join('');
+  const key=week+'-'+i+'-'+p.diaryPerson+(slot==='dinner'?'':'-'+slot),logged=state.food.some(f=>f.plannerKey===key);
+  const portion=chosen&&completeNutrition(chosen)?estimate(chosen,p,p.diaryPerson):null;
+  const logLabel=slot==='dinner'?(logged?'Already logged':'Log dinner + tomorrow’s lunch'):(logged?'Already logged':'Log '+SLOT_LABEL[slot].toLowerCase());
+  return '<div class="mp-slot mp-slot-'+slot+'">'+
+   '<label class="mp-field">'+(slot==='dinner'?'Cook dinner':SLOT_LABEL[slot])+' <select data-mp-select="assign" data-slot="'+slot+'" data-day="'+i+'"><option value="">'+(choices.length?'Choose a recipe':'No '+SLOT_LABEL[slot].toLowerCase()+' recipes yet')+'</option>'+options+'</select></label>'+
+   (!choices.length&&slot!=='dinner'?button('open-collection','Browse '+SLOT_LABEL[slot].toLowerCase()+' recipes','data-meal="'+slot+'"'):'')+
+   (chosen?'<div class="mp-between"><span class="mp-muted">'+Number(chosen.mins||30)+' min'+(portion?' · ~'+portion.kcal+' kcal / '+portion.protein+' g protein for '+p.diaryPerson:'')+'</span>'+button('details','Recipe','data-id="'+e(chosen.id)+'"')+'</div>':'')+
+   (chosen&&avoidedIngredients(chosen,p.exclusions).length?'<p class="mp-alert">Contains avoided ingredient: '+e(avoidedIngredients(chosen,p.exclusions).join(', '))+'</p>':'')+
+   (chosen&&portion?button(slot==='dinner'?'log-batch':'log-meal',logLabel,'data-day="'+i+'" data-slot="'+slot+'" '+(logged?'disabled':'')):'')+
+   '</div>';
+ }
+ // What the diary person eats that day: breakfast, dinner, lunch (yesterday's dinner) and snack.
+ function dayTotal(i){
+  const prev=slotPlan(p,'dinner',addDays(week,-7));
+  const meals=[recipeById(p,slotPlan(p,'breakfast',week)[i]),recipeById(p,slotPlan(p,'dinner',week)[i]),recipeById(p,i===0?prev[6]:slotPlan(p,'dinner',week)[i-1]),recipeById(p,slotPlan(p,'snack',week)[i])].filter(r=>r&&completeNutrition(r));
+  if(!meals.length)return null;
+  const parts=meals.map(r=>estimate(r,p,p.diaryPerson));
+  return {kcal:parts.reduce((t,x)=>t+x.kcal,0),protein:Math.round(parts.reduce((t,x)=>t+x.protein,0)),count:meals.length};
+ }
  function weekView(){
   const plan=activePlan();
   const previous=p.weeks[addDays(week,-7)]||[];
-  return '<div class="mp-between"><div><h2>Evening meal plan</h2><p class="mp-muted">Week of '+shortDate(week)+' · Make four servings every evening.</p></div><div class="mp-actions">'+button('previous','← Previous')+button('next','Next →')+'</div></div>'+
-  '<p class="mp-note">Dinner tonight becomes lunch tomorrow. Each batch makes Rahul’s and Nivedita’s dinners plus their lunches the next day. Only one person’s meals should be logged to a single food diary.</p>'+
-  '<div class="mp-actions">'+button('copy-week','Use previous week')+button('clear-week','Clear this week')+'</div>'+
+  return '<div class="mp-between"><div><h2>Meal plan</h2><p class="mp-muted">Week of '+shortDate(week)+' · Breakfast, dinner and a snack each day.</p></div><div class="mp-actions">'+button('previous','← Previous')+button('next','Next →')+'</div></div>'+
+  '<p class="mp-note">Dinner tonight becomes lunch tomorrow: each dinner batch makes four servings. Breakfasts and snacks make two, one each for Rahul and Nivedita. Only one person’s meals should be logged to a single food diary.</p>'+
+  '<div class="mp-actions">'+button('tab','Use a ready-made plan','data-view="plans" class="mp-button mp-primary"')+button('copy-week','Use previous week')+button('clear-week','Clear this week')+'</div>'+
   days.map((day,i)=>{
-   const chosen=recipeById(p,plan[i]);const lunch=recipeById(p,i===0?previous[6]:plan[i-1]);
-   const options=p.recipes.filter(r=>showAvoided||!avoidedIngredients(r,p.exclusions).length||r.id===plan[i])
-    .map(r=>'<option value="'+e(r.id)+'" '+(r.id===plan[i]?'selected':'')+'>'+e(r.name)+(avoidedIngredients(r,p.exclusions).length?' ⚠':'')+'</option>').join('');
-   const date=addDays(week,i);
-   const key=week+'-'+i+'-'+p.diaryPerson,logged=state.food.some(f=>f.plannerKey===key);
-   const servings=chosen&&completeNutrition(chosen)?estimate(chosen,p,p.diaryPerson):null;
-   return '<article class="mp-card"><div class="mp-between"><b>'+day+' · '+shortDate(date)+'</b><span class="mp-muted">Dinner + next lunch</span></div>'+
-    '<label class="mp-field">Cook dinner <select data-mp-select="assign" data-day="'+i+'"><option value="">Choose a recipe</option>'+options+'</select></label>'+
-    '<p class="mp-muted">Lunch: '+(lunch?e(lunch.name):'Not planned (previous dinner missing)')+'</p>'+
-    (chosen?'<div class="mp-between"><span>'+e(chosen.base)+' · '+Number(chosen.mins||30)+' minutes'+(servings?' · ~'+servings.kcal+' kcal / '+servings.protein+' g protein per '+p.diaryPerson+' meal':'')+'</span>'+button('details','Recipe','data-id="'+e(chosen.id)+'"')+'</div>':'')+
-    (chosen&&avoidedIngredients(chosen,p.exclusions).length?'<p class="mp-alert">Contains avoided ingredient: '+e(avoidedIngredients(chosen,p.exclusions).join(', '))+'</p>':'')+
-    (chosen&&servings?button('log-batch',logged?'Already logged':'Log dinner + tomorrow’s lunch','data-day="'+i+'" '+(logged?'disabled':'')):'')+
+   const lunch=recipeById(p,i===0?previous[6]:plan[i-1]);
+   const total=dayTotal(i);
+   return '<article class="mp-card mp-day"><div class="mp-between"><b>'+day+' · '+shortDate(addDays(week,i))+'</b>'+(total?'<span class="mp-day-total">~'+num(total.kcal)+' kcal · '+total.protein+' g protein</span>':'')+'</div>'+
+    slotRow('breakfast',i)+slotRow('dinner',i)+
+    '<p class="mp-muted mp-lunch">Lunch: '+(lunch?e(lunch.name):'Not planned (previous dinner missing)')+'</p>'+
+    slotRow('snack',i)+
     '</article>';
   }).join('')+
-  '<label class="mp-check"><input type="checkbox" id="mp-show-avoided" '+(showAvoided?'checked':'')+'> Show recipes containing avoided ingredients in the dinner choices</label>';
+  '<label class="mp-check"><input type="checkbox" id="mp-show-avoided" '+(showAvoided?'checked':'')+'> Show recipes containing avoided ingredients in the choices</label>';
+ }
+ // Ready-made weekly plans built from the collection.
+ function plansView(){
+  const allowed=r=>!avoidedIngredients(r,p.exclusions).length;
+  const has=['breakfasts','weeks','snacks'].some(k=>(p[k][week]||[]).some(Boolean));
+  return '<div class="mp-between"><div><h2>Ready-made weekly plans</h2><p class="mp-muted">Pick one to fill the week of '+shortDate(week)+': seven breakfasts, dinners and snacks.</p></div></div>'+
+  '<p class="mp-note">Each plan adds the recipes it uses to your recipe book, so you can still swap any day afterwards. Daily figures are for one person eating an equal share: breakfast, dinner, next-day lunch and a snack.</p>'+
+  (has?'<p class="mp-alert">This week already has meals planned. Using a plan replaces them.</p>':'')+
+  MEAL_PLANS.map(plan=>{
+   const built=buildMealPlan(plan.id,{allowed}),avg=planDailyAverage(built);
+   return '<article class="mp-card mp-plan"><div class="mp-between"><div><b>'+e(plan.name)+'</b><div class="mp-muted">'+e(plan.desc)+'</div></div>'+button('apply-plan','Use this plan','data-plan="'+e(plan.id)+'" class="mp-button mp-primary"')+'</div>'+
+    '<div class="mp-plan-stats"><span><b>~'+num(avg.kcal)+'</b> kcal a day</span><span><b>'+avg.protein+' g</b> protein a day</span></div>'+
+    '<details class="mp-collection-more"><summary>See the week</summary><ol class="mp-plan-days">'+days.map((d,i)=>'<li><b>'+d+'</b><span>'+e(built.breakfast[i]?.name||'—')+'</span><span>'+e(built.dinner[i]?.name||'—')+'</span><span>'+e(built.snack[i]?.name||'—')+'</span></li>').join('')+'</ol></details></article>';
+  }).join('');
  }
  function recipesView(){
   const visible=p.recipes.filter(r=>(showAvoided||!avoidedIngredients(r,p.exclusions).length)&&r.name.toLowerCase().includes(query.toLowerCase()));
@@ -180,23 +226,24 @@ export function openMealPlanner({state,save,log,notify}) {
  // Recomp recipe collection: tested batch-cook dinners with full methods.
  function collectionView(){
   const all=recipeCollection(),inBook=new Set(p.recipes.map(r=>r.sourceCollectionId).filter(Boolean));
-  const shown=filterCollection(all,{tag:collectionTag,query:collectionQuery,region:collectionRegion});
+  const shown=filterCollection(all,{tag:collectionTag,query:collectionQuery,region:collectionRegion,meal:collectionMeal});
   const visible=shown.slice(0,collectionLimit);
   const notYet=shown.filter(r=>!inBook.has(r.id));
-  const per=(r,k)=>k==='kcal'?Math.round(r.kcal/4):Math.round(r[k]/4);
+  const per=(r,k)=>Math.round(r[k]/servingsOf(r));
   const row=r=>{
    const have=inBook.has(r.id),avoided=avoidedIngredients(r,p.exclusions);
    return '<article class="mp-card mp-collection-card"><div class="mp-between"><div><b>'+e(r.name)+'</b><div class="mp-muted">'+e(r.cuisine)+' · '+r.mins+' min · ~'+per(r,'kcal')+' kcal · '+per(r,'protein')+' g protein per serving</div></div>'+
     button('add-collection',have?'✓ In your book':'Add','data-id="'+e(r.id)+'" '+(have?'disabled':''))+'</div>'+
     (avoided.length?'<p class="mp-alert">Contains avoided ingredient: '+e(avoided.join(', '))+'</p>':'')+
-    '<details class="mp-collection-more"><summary>Ingredients and method</summary><h3>Ingredients for four servings</h3><ul>'+r.ingredients.map(i=>'<li>'+amountText(i.amount)+' '+e(i.unit)+' '+e(i.name)+'</li>').join('')+'</ul>'+
+    '<details class="mp-collection-more"><summary>Ingredients and method</summary><h3>Ingredients for '+(servingsOf(r)===2?'two':'four')+' servings</h3><ul>'+r.ingredients.map(i=>'<li>'+amountText(i.amount)+' '+e(i.unit)+' '+e(i.name)+'</li>').join('')+'</ul>'+
     '<h3>Method</h3><p class="mp-method">'+e(r.steps)+'</p>'+
     '<p class="mp-muted">Per serving, estimated: '+per(r,'kcal')+' kcal · '+per(r,'protein')+' g protein · '+per(r,'carbs')+' g carbs · '+per(r,'fat')+' g fat · '+per(r,'fibre')+' g fibre.</p></details></article>';
   };
   return '<div class="mp-actions">'+button('tab','← My recipes','data-view="recipes"')+'</div>'+
-   '<h2>Recomp recipe collection</h2><p class="mp-muted">'+all.length+' batch-cook dinners. Each makes four servings: dinner tonight and lunch tomorrow for two. None use tomato, citrus, coffee, tofu or soya.</p>'+
+   '<h2>Recomp recipe collection</h2><p class="mp-muted">'+all.length+' recipes. Dinners make four servings, for dinner tonight and lunch tomorrow for two; breakfasts and snacks make two. None use tomato, citrus, coffee, tofu or soya.</p>'+
+   '<div class="mp-seg" role="group" aria-label="Meal">'+MEALS.map(([key,label])=>button('collection-meal',label+' ('+all.filter(r=>r.meal===key).length+')','data-meal="'+key+'" aria-pressed="'+(key===collectionMeal)+'" class="mp-seg-btn'+(key===collectionMeal?' mp-active':'')+'"')).join('')+'</div>'+
    '<div class="mp-chips" role="group" aria-label="Filter recipes">'+COLLECTION_TAGS.map(([tag,label])=>button('collection-tag',label,'data-tag="'+tag+'" aria-pressed="'+(tag===collectionTag)+'" class="mp-chip'+(tag===collectionTag?' mp-active':'')+'"')).join('')+'</div>'+
-   '<label class="mp-field">Cuisine<select id="mp-collection-region">'+COLLECTION_REGIONS.map(([key,label])=>'<option value="'+key+'" '+(key===collectionRegion?'selected':'')+'>'+e(label)+' ('+(key==='all'?all.length:all.filter(r=>r.region===key).length)+')</option>').join('')+'</select></label>'+
+   '<label class="mp-field">Cuisine<select id="mp-collection-region">'+COLLECTION_REGIONS.map(([key,label])=>'<option value="'+key+'" '+(key===collectionRegion?'selected':'')+'>'+e(label)+' ('+(key==='all'?all.filter(r=>r.meal===collectionMeal).length:all.filter(r=>r.region===key&&r.meal===collectionMeal).length)+')</option>').join('')+'</select></label>'+
    '<label class="mp-field">Search the collection<input type="search" id="mp-collection-search" value="'+e(collectionQuery)+'" placeholder="Try salmon, paneer, noodles, broccoli…" autocomplete="off"></label>'+
    '<div class="mp-between"><p class="mp-muted">'+shown.length+' recipe'+(shown.length===1?'':'s')+(notYet.length<shown.length?' · '+(shown.length-notYet.length)+' already in your book':'')+'</p>'+
    (notYet.length>1?button('add-collection-all','Add all '+notYet.length):'')+'</div>'+
@@ -223,19 +270,21 @@ export function openMealPlanner({state,save,log,notify}) {
   return '<div class="mp-actions">'+button('back','← Back')+button('edit','Edit recipe','data-id="'+e(r.id)+'"')+'</div>'+
   '<h2>'+e(r.name)+'</h2><p class="mp-muted">'+e(r.base)+' · '+r.mins+' min · Makes four servings (dinner for two, lunch for two)</p>'+
   (avoidedIngredients(r,p.exclusions).length?'<p class="mp-alert">Avoided ingredients: '+e(avoidedIngredients(r,p.exclusions).join(', '))+'</p>':'')+
-  '<div class="mp-card">'+(r.sourceFoodId?'<p class="mp-alert">Imported estimate. Verify dry/cooked ingredient weights, recipe method and oil quantities.</p>':'')+'<h3>Ingredients for four servings</h3><ul>'+r.ingredients.map(i=>'<li>'+amountText(i.amount)+' '+e(i.unit)+' '+e(i.name)+'</li>').join('')+'</ul>'+
+  '<div class="mp-card">'+(r.sourceFoodId?'<p class="mp-alert">Imported estimate. Verify dry/cooked ingredient weights, recipe method and oil quantities.</p>':'')+'<h3>Ingredients for '+(servingsOf(r)===2?'two':'four')+' servings</h3><ul>'+r.ingredients.map(i=>'<li>'+amountText(i.amount)+' '+e(i.unit)+' '+e(i.name)+'</li>').join('')+'</ul>'+
   '<h3>Method</h3><p class="mp-method">'+e(r.steps||'No cooking method recorded yet.')+'</p>'+
   '<p class="mp-muted">Illustrative batch estimate: '+(completeNutrition(r)?Math.round(r.kcal)+' kcal, '+Number(r.protein)+' g protein, '+Number(r.carbs)+' g carbs, '+Number(r.fat)+' g fat, '+Number(r.fibre)+' g fibre':'Incomplete / not entered')+'. Check brands, oil and actual cooking yields.</p></div>';
  }
  function editorView(){
   const r=editing?recipeById(p,editing):null;
   const item=r||{name:'',base:'Rice',mins:30,ingredients:[],steps:'',kcal:'',protein:'',carbs:'',fat:'',fibre:''};
+  const meal=mealOf(item);
   return '<div class="mp-actions">'+button('back','← Recipes')+'</div><h2>'+(r?'Edit recipe':'New recipe')+'</h2>'+
   '<form id="mp-form" class="mp-card">'+
   '<label class="mp-field">Recipe name<input name="name" required maxlength="90" value="'+e(item.name)+'"></label>'+
+  '<label class="mp-field">Meal<select name="meal">'+[['dinner','Dinner · four servings (dinner and next-day lunch for two)'],['breakfast','Breakfast · two servings'],['snack','Snack · two servings']].map(([k,l])=>'<option value="'+k+'" '+(k===meal?'selected':'')+'>'+l+'</option>').join('')+'</select></label>'+
   '<div class="mp-two"><label class="mp-field">Main carbohydrate<select name="base">'+['Rice','Chapati','Pasta','Other'].map(x=>'<option '+(x===item.base?'selected':'')+'>'+x+'</option>').join('')+'</select></label>'+
   '<label class="mp-field">Cooking minutes<input name="mins" type="number" min="5" max="240" required value="'+e(item.mins)+'"></label></div>'+
-  '<label class="mp-field">Ingredients for four servings<textarea name="ingredients" rows="9" required placeholder="700 g chicken breast&#10;260 g dry rice&#10;300 g carrots">'+e(ingredientLines(item.ingredients))+'</textarea><small>One per line, such as “700 g chicken breast” or “8 pcs eggs”. Units: '+units.join(', ')+'.</small></label>'+
+  '<label class="mp-field">Ingredients for the whole recipe<textarea name="ingredients" rows="9" required placeholder="700 g chicken breast&#10;260 g dry rice&#10;300 g carrots">'+e(ingredientLines(item.ingredients))+'</textarea><small>One per line, such as “700 g chicken breast” or “8 pcs eggs”. Units: '+units.join(', ')+'.</small></label>'+
   '<label class="mp-field">Cooking instructions<textarea name="steps" rows="7" required maxlength="4000" placeholder="Describe your steps, air fryer timings and storage advice.">'+e(item.steps)+'</textarea></label>'+
   '<div class="mp-two"><label class="mp-field">Estimated kcal per full batch (optional)<input name="kcal" type="number" min="0" max="25000" step="1" value="'+e(item.kcal)+'"></label>'+
   '<label class="mp-field">Estimated protein per full batch, g (optional)<input name="protein" type="number" min="0" max="1500" step="0.1" value="'+e(item.protein)+'"></label></div>'+
@@ -262,10 +311,10 @@ export function openMealPlanner({state,save,log,notify}) {
  function render() {
   const scroll=overlay.querySelector('.mp-body')?.scrollTop||0;
   overlay.innerHTML='<section class="mp-sheet" role="dialog" aria-modal="true" aria-label="Recipe book and weekly meal planner">'+
-   '<header class="mp-header"><div><strong>Recipes & weekly plan</strong><small>Recomp · Dinner today, lunch tomorrow</small></div>'+button('close','Close ×')+'</header>'+
-   '<nav class="mp-tabs" aria-label="Meal planner sections">'+[['week','Week'],['recipes','Recipes'],['groceries','Groceries'],['settings','Preferences']].map(([key,label])=>button('tab',label,'data-view="'+key+'" class="mp-button '+(view===key?'mp-active':'')+'"')).join('')+'</nav>'+
+   '<header class="mp-header"><div><strong>Recipes & weekly plan</strong><small>Recomp · Breakfast, dinner, lunch and snacks</small></div>'+button('close','Close ×')+'</header>'+
+   '<nav class="mp-tabs" aria-label="Meal planner sections">'+[['week','Week'],['plans','Plans'],['recipes','Recipes'],['groceries','Groceries'],['settings','Preferences']].map(([key,label])=>button('tab',label,'data-view="'+key+'" class="mp-button '+(view===key?'mp-active':'')+'"')).join('')+'</nav>'+
    '<div class="mp-body">'+(message?'<p role="status" class="mp-message">'+e(message)+'</p>':'')+
-   (view==='week'?weekView():view==='recipes'?recipesView():view==='collection'?collectionView():view==='catalogue'?catalogueView():view==='groceries'?groceriesView():view==='settings'?settingsView():view==='detail'?detailView(recipeById(p,editing)):editorView())+
+   (view==='week'?weekView():view==='plans'?plansView():view==='recipes'?recipesView():view==='collection'?collectionView():view==='catalogue'?catalogueView():view==='groceries'?groceriesView():view==='settings'?settingsView():view==='detail'?detailView(recipeById(p,editing)):editorView())+
    '</div></section>';
   overlay.querySelector('.mp-body').scrollTop=scroll;
  }
@@ -295,12 +344,35 @@ export function openMealPlanner({state,save,log,notify}) {
    return;
   }
   if(kind==='open-catalogue'){view='catalogue';catalogueQuery='';message='';render();return;}
-  if(kind==='open-collection'){view='collection';collectionLimit=COLLECTION_PAGE;message='';render();return;}
+  if(kind==='open-collection'){view='collection';collectionLimit=COLLECTION_PAGE;collectionMeal=element.dataset.meal||collectionMeal;message='';render();return;}
+  if(kind==='collection-meal'){collectionMeal=element.dataset.meal||'dinner';collectionLimit=COLLECTION_PAGE;message='';render();return;}
+  if(kind==='apply-plan'){
+   const plan=MEAL_PLANS.find(x=>x.id===element.dataset.plan);if(!plan)return;
+   const has=Object.values(SLOT_STORE).some(k=>(p[k][week]||[]).some(Boolean));
+   if(has&&!await confirmStandalone('Replace this week’s planned meals with the '+plan.name+'?',{title:'Use this plan?',approveLabel:'Replace week',danger:false}))return;
+   const built=buildMealPlan(plan.id,{allowed:r=>!avoidedIngredients(r,p.exclusions).length});
+   // Reuse recipes already in the book; copy the rest in from the collection.
+   const bookId=r=>{const existing=p.recipes.find(x=>x.sourceCollectionId===r.id);if(existing)return existing.id;const copy=recipeFromCollection(r);if(p.recipes.some(x=>x.id===copy.id))copy.id=id();p.recipes.push(copy);return copy.id;};
+   const before=p.recipes.length;
+   for(const slot of ['breakfast','dinner','snack'])p[SLOT_STORE[slot]][week]=built[slot].map(bookId);
+   view='week';await persist(plan.name+' planned'+(p.recipes.length>before?' · '+(p.recipes.length-before)+' recipes added to your book':''));
+   return;
+  }
+  if(kind==='log-meal'){
+   const i=Number(element.dataset.day),slot=element.dataset.slot==='snack'?'snack':'breakfast',recipe=recipeById(p,slotPlan(p,slot,week)[i]);
+   if(!recipe||!completeNutrition(recipe))throw new Error('Enter complete nutrition before logging.');
+   const key=week+'-'+i+'-'+p.diaryPerson+'-'+slot;
+   if(state.food.some(x=>x.plannerKey===key))throw new Error('Already logged. Delete the existing entry before logging again.');
+   const a=estimate(recipe,p,p.diaryPerson);
+   await log([{id:id(),name:recipe.name+' ('+p.diaryPerson+' portion)',date:addDays(week,i),meal:slot==='snack'?'Snack':'Breakfast',
+    calories:a.kcal,protein:a.protein,carbs:a.carbs,fat:a.fat,fibre:a.fibre,foodSource:'recomp-recipe-estimate',plannerKey:key,plannerPerson:p.diaryPerson}]);
+   message=SLOT_LABEL[slot]+' added for '+p.diaryPerson+'.';render();notify?.(message);return;
+  }
   if(kind==='collection-tag'){collectionTag=element.dataset.tag||'all';collectionLimit=COLLECTION_PAGE;message='';render();return;}
   if(kind==='collection-more'){collectionLimit+=COLLECTION_PAGE;render();return;}
   if(kind==='add-collection'||kind==='add-collection-all'){
    const inBook=new Set(p.recipes.map(r=>r.sourceCollectionId).filter(Boolean));
-   const picks=kind==='add-collection'?recipeCollection().filter(r=>r.id===element.dataset.id):filterCollection(recipeCollection(),{tag:collectionTag,query:collectionQuery,region:collectionRegion});
+   const picks=kind==='add-collection'?recipeCollection().filter(r=>r.id===element.dataset.id):filterCollection(recipeCollection(),{tag:collectionTag,query:collectionQuery,region:collectionRegion,meal:collectionMeal});
    const fresh=picks.filter(r=>!inBook.has(r.id)).map(recipeFromCollection);
    if(!fresh.length){message='Already in your recipe book.';render();return;}
    for(const r of fresh){if(p.recipes.some(x=>x.id===r.id))r.id=id();p.recipes.push(r);}
@@ -323,12 +395,12 @@ export function openMealPlanner({state,save,log,notify}) {
    const rec=recipeById(p,element.dataset.id);
    if(rec&&await confirmStandalone('Delete '+rec.name+'? It will be removed from all planned weeks.',{title:'Delete recipe?',approveLabel:'Delete recipe',danger:true})) {
     p.recipes=p.recipes.filter(x=>x.id!==rec.id);
-    for(const arr of Object.values(p.weeks))for(let i=0;i<arr.length;i++)if(arr[i]===rec.id)arr[i]='';
+    for(const k of Object.values(SLOT_STORE))for(const arr of Object.values(p[k]))for(let i=0;i<arr.length;i++)if(arr[i]===rec.id)arr[i]='';
     await persist('Recipe removed');
    }
   }
-  if(kind==='clear-week'&&await confirmStandalone('Clear dinners for this week?',{title:'Clear week?',approveLabel:'Clear dinners',danger:true})){p.weeks[week]=Array(7).fill('');await persist('Week cleared');}
-  if(kind==='copy-week'){const old=p.weeks[addDays(week,-7)]||[];if(!old.some(Boolean)){message='No previous week to copy.';render();return;}p.weeks[week]=Array.from({length:7},(_,i)=>recipeById(p,old[i])?old[i]:'');await persist('Previous dinners copied');}
+  if(kind==='clear-week'&&await confirmStandalone('Clear every breakfast, dinner and snack planned for this week?',{title:'Clear week?',approveLabel:'Clear week',danger:true})){for(const k of Object.values(SLOT_STORE))p[k][week]=Array(7).fill('');await persist('Week cleared');}
+  if(kind==='copy-week'){const prev=addDays(week,-7);if(!Object.values(SLOT_STORE).some(k=>(p[k][prev]||[]).some(Boolean))){message='No previous week to copy.';render();return;}for(const k of Object.values(SLOT_STORE)){const old=p[k][prev]||[];p[k][week]=Array.from({length:7},(_,i)=>recipeById(p,old[i])?old[i]:'');}await persist('Previous week copied');}
   if(kind==='copy-groceries'){
    const list=shoppingText(p,week);
    try{if(!navigator.clipboard?.writeText)throw new Error('Clipboard unavailable');await navigator.clipboard.writeText(list);message='Grocery list copied.';render();}
@@ -361,10 +433,10 @@ export function openMealPlanner({state,save,log,notify}) {
    if(target.id==='mp-show-avoided'){showAvoided=target.checked;render();}
    if(target.id==='mp-collection-region'){collectionRegion=target.value||'all';collectionLimit=COLLECTION_PAGE;render();overlay.querySelector('#mp-collection-region')?.focus();}
    if(target.dataset.mpSelect==='assign'){
-    const i=Number(target.dataset.day),rid=target.value,rec=recipeById(p,rid);
+    const i=Number(target.dataset.day),rid=target.value,rec=recipeById(p,rid),slot=SLOT_STORE[target.dataset.slot]?target.dataset.slot:'dinner',store=p[SLOT_STORE[slot]];
     if(rec&&avoidedIngredients(rec,p.exclusions).length&&!await confirmStandalone('This recipe contains an avoided ingredient: '+avoidedIngredients(rec,p.exclusions).join(', ')+'. Plan it anyway?',{title:'Check ingredients',approveLabel:'Plan anyway',danger:false})){render();return;}
-    if(!p.weeks[week])p.weeks[week]=Array(7).fill('');
-    p.weeks[week][i]=rid;await persist('Dinner planned');
+    if(!store[week])store[week]=Array(7).fill('');
+    store[week][i]=rid;await persist(SLOT_LABEL[slot]+' planned');
    }
    if(target.hasAttribute('data-mp-stock')) {
     const k=target.dataset.mpStock,stock=new Set(p.stock[week]||[]);
@@ -391,7 +463,8 @@ export function openMealPlanner({state,save,log,notify}) {
     for(const [key,value] of Object.entries(macro))if(value!==null&&(!Number.isFinite(value)||value<0||value>(key==='kcal'?25000:5000)))throw new Error('Check batch '+key+'.');
     const ingredients=parseIngredients(d.get('ingredients'));
     const r=editing?recipeById(p,editing):null;
-    const values={name,base:String(d.get('base')||'Other'),mins,steps,ingredients,...macro};
+    const meal=['breakfast','snack'].includes(d.get('meal'))?String(d.get('meal')):'dinner';
+    const values={name,base:String(d.get('base')||'Other'),mins,steps,ingredients,...macro,meal,servings:meal==='dinner'?4:2};
     if(r)Object.assign(r,values);else p.recipes.push({id:id(),...values});
     view='recipes';editing=null;await persist('Recipe saved');
    }else{

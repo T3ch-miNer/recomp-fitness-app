@@ -9,6 +9,13 @@ import {INDIAN_RECIPES} from './recipes-indian.js';
 import {ASIAN_RECIPES} from './recipes-asian.js';
 import {MEDITERRANEAN_RECIPES} from './recipes-mediterranean.js';
 import {GLOBAL_RECIPES} from './recipes-global.js';
+import {BREAKFAST_RECIPES} from './recipes-breakfast.js';
+import {SNACK_RECIPES} from './recipes-snacks.js';
+
+// Dinners make four servings (dinner tonight and lunch tomorrow for two);
+// breakfasts and snacks make two (one each).
+export const MEALS=Object.freeze([['dinner','Dinners'],['breakfast','Breakfasts'],['snack','Snacks']]);
+const HIGH_PROTEIN={dinner:35,breakfast:30,snack:20};
 
 export const COLLECTION_TAGS=Object.freeze([
  ['all','All'],['chicken','Chicken'],['fish','Fish & prawns'],['beef-turkey','Beef, lamb & turkey'],['eggs','Eggs'],
@@ -175,29 +182,34 @@ function parse(lines){
 let built=null;
 export function recipeCollection(){
  if(built)return built;
- built=Object.freeze([...R,...INDIAN_RECIPES,...ASIAN_RECIPES,...MEDITERRANEAN_RECIPES,...GLOBAL_RECIPES].map(([id,name,base,mins,cuisine,protein,diet,ingredients,steps])=>{
+ const sources=[
+  ...[...R,...INDIAN_RECIPES,...ASIAN_RECIPES,...MEDITERRANEAN_RECIPES,...GLOBAL_RECIPES].map(row=>[row,'dinner',4]),
+  ...BREAKFAST_RECIPES.map(row=>[row,'breakfast',2]),
+  ...SNACK_RECIPES.map(row=>[row,'snack',2])
+ ];
+ built=Object.freeze(sources.map(([[id,name,base,mins,cuisine,protein,diet,ingredients,steps],meal,servings])=>{
   const items=parse(ingredients);
   const estimate=estimateBatchNutrition(items.map(i=>({...i,name:normalName(i.name)})));
   if(!estimate.complete)throw Error('Recipe '+id+' has ingredients without nutrition: '+estimate.missing.join(', '));
-  const t=estimate.totals,perServing=Math.round(t.protein/4);
+  const t=estimate.totals,perServing=Math.round(t.protein/servings);
   const tags=new Set(['all',protein]);
   if(diet==='vegetarian'||diet==='vegan')tags.add('vegetarian');
   if(diet==='vegan')tags.add('vegan');
   if(mins<=30)tags.add('quick');
-  if(perServing>=35)tags.add('high-protein');
-  return Object.freeze({id:'collection-'+id,name,base,mins,cuisine,region:regionOf(cuisine),diet,tags:[...tags],
+  if(perServing>=HIGH_PROTEIN[meal])tags.add('high-protein');
+  return Object.freeze({id:'collection-'+id,name,base,mins,cuisine,region:regionOf(cuisine),diet,meal,servings,tags:[...tags],
    ingredients:items,steps:steps.split('\n').map((s,i)=>(i+1)+'. '+s).join('\n'),
    kcal:Math.round(t.kcal),protein:t.protein,carbs:t.carbs,fat:t.fat,fibre:t.fibre});
  }));
  return built;
 }
-export function filterCollection(list,{tag='all',query='',region='all'}={}){
+export function filterCollection(list,{tag='all',query='',region='all',meal='dinner'}={}){
  const q=String(query).trim().toLowerCase();
- return list.filter(r=>r.tags.includes(tag)&&(region==='all'||r.region===region)&&(!q||(r.name+' '+r.cuisine+' '+r.ingredients.map(i=>i.name).join(' ')).toLowerCase().includes(q)));
+ return list.filter(r=>(meal==='any'||r.meal===meal)&&r.tags.includes(tag)&&(region==='all'||r.region===region)&&(!q||(r.name+' '+r.cuisine+' '+r.ingredients.map(i=>i.name).join(' ')).toLowerCase().includes(q)));
 }
 // A copy for the user's recipe book, which they can edit freely.
 export function recipeFromCollection(r){
- return {id:r.id,sourceCollectionId:r.id,name:r.name,base:r.base,mins:r.mins,
+ return {id:r.id,sourceCollectionId:r.id,name:r.name,base:r.base,mins:r.mins,meal:r.meal,servings:r.servings,
   ingredients:r.ingredients.map(i=>({...i})),steps:r.steps,
   kcal:r.kcal,protein:r.protein,carbs:r.carbs,fat:r.fat,fibre:r.fibre};
 }
