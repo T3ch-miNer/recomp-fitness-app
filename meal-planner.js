@@ -1,7 +1,7 @@
 import {FOOD_ITEMS,nutrientsForGrams} from './food-db.js';
 import {estimateBatchNutrition} from './recipe-estimates.js';
 import {confirmStandalone,showCopyPanel} from './confirmation-dialog.js';
-import {recipeCollection,filterCollection,recipeFromCollection,COLLECTION_TAGS,COLLECTION_REGIONS,MEALS} from './recipe-collection.js';
+import {recipeCollection,filterCollection,recipeFromCollection,COLLECTION_TAGS,COLLECTION_REGIONS,FEATURED_CUISINES,MEALS} from './recipe-collection.js';
 import {MEAL_PLANS,buildMealPlan,planDailyAverage} from './meal-plans.js';
 const COLLECTION_PAGE=30;
 // Recomp recipe book and weekly batch-cooking planner.
@@ -243,7 +243,7 @@ export function openMealPlanner({state,save,log,notify}) {
    '<h2>Recomp recipe collection</h2><p class="mp-muted">'+all.length+' recipes. Dinners make four servings, for dinner tonight and lunch tomorrow for two; breakfasts and snacks make two. None use tomato, citrus, coffee, tofu or soya.</p>'+
    '<div class="mp-seg" role="group" aria-label="Meal">'+MEALS.map(([key,label])=>button('collection-meal',label+' ('+all.filter(r=>r.meal===key).length+')','data-meal="'+key+'" aria-pressed="'+(key===collectionMeal)+'" class="mp-seg-btn'+(key===collectionMeal?' mp-active':'')+'"')).join('')+'</div>'+
    '<div class="mp-chips" role="group" aria-label="Filter recipes">'+COLLECTION_TAGS.map(([tag,label])=>button('collection-tag',label,'data-tag="'+tag+'" aria-pressed="'+(tag===collectionTag)+'" class="mp-chip'+(tag===collectionTag?' mp-active':'')+'"')).join('')+'</div>'+
-   '<label class="mp-field">Cuisine<select id="mp-collection-region">'+COLLECTION_REGIONS.map(([key,label])=>'<option value="'+key+'" '+(key===collectionRegion?'selected':'')+'>'+e(label)+' ('+(key==='all'?all.filter(r=>r.meal===collectionMeal).length:all.filter(r=>r.region===key&&r.meal===collectionMeal).length)+')</option>').join('')+'</select></label>'+
+   '<label class="mp-field">Cuisine<select id="mp-collection-region">'+COLLECTION_REGIONS.map(([key,label])=>'<option value="'+key+'" '+(key===collectionRegion?'selected':'')+'>'+e(label)+' ('+(key==='all'?all.filter(r=>r.meal===collectionMeal).length:all.filter(r=>r.region===key&&r.meal===collectionMeal).length)+')</option>').join('')+'<optgroup label="Single cuisine">'+FEATURED_CUISINES.map(name=>[name,all.filter(r=>r.cuisine===name&&r.meal===collectionMeal).length]).filter(([name,n])=>n||'c:'+name===collectionRegion).map(([name,n])=>'<option value="c:'+e(name)+'" '+('c:'+name===collectionRegion?'selected':'')+'>'+e(name)+' ('+n+')</option>').join('')+'</optgroup></select></label>'+
    '<label class="mp-field">Search the collection<input type="search" id="mp-collection-search" value="'+e(collectionQuery)+'" placeholder="Try salmon, paneer, noodles, broccoli…" autocomplete="off"></label>'+
    '<div class="mp-between"><p class="mp-muted">'+shown.length+' recipe'+(shown.length===1?'':'s')+(notYet.length<shown.length?' · '+(shown.length-notYet.length)+' already in your book':'')+'</p>'+
    (notYet.length>1?button('add-collection-all','Add all '+notYet.length):'')+'</div>'+

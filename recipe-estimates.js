@@ -73,7 +73,12 @@ const custom={
  walnuts:[654,15.2,13.7,65.2,6.7],
  dates:[282,2.5,75,0.4,8],
  cocoa:[228,19.6,57.9,13.7,37],
- 'oat milk':[46,1,6.6,1.5,0.8]
+ 'oat milk':[46,1,6.6,1.5,0.8],
+ // v3.14 Italian, Japanese, Lebanese and Korean
+ 'rice vinegar':[18,0,0.8,0,0],
+ 'pine nuts':[673,13.7,13.1,68.4,3.7],
+ 'sweet potato noodles':[351,0.2,86,0.1,0.5],
+ fennel:[31,1.2,7.3,0.2,3.1]
 };
 const alias={
  'whole wheat flour atta':'atta','atta flour':'atta',
@@ -99,7 +104,8 @@ const alias={
  'bell peppers':'capsicum','roasted peanuts':'peanuts','rolled oats':'oats',
  'aubergine':'brinjal','okra':'okra','butternut squash':'pumpkin','green cabbage':'cabbage','cauliflower':'cauliflower',
  'grated coconut':'coconut','plain flour':'atta','semolina':'rava','flattened rice':'poha','green chillies':'capsicum',
- 'cinnamon':'spices','fox nuts':'makhana','berries':'mixed berries'
+ 'cinnamon':'spices','fox nuts':'makhana','berries':'mixed berries',
+ 'napa cabbage':'cabbage','sumac':'spices','mint':'fresh herbs','vinegar':'rice vinegar'
 };
 const byName=new Map();
 for(const [k,v] of Object.entries(INGREDIENT_REFERENCE))byName.set(normal(k),v);

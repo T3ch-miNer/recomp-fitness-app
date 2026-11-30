@@ -15,7 +15,7 @@ const estimatesUrl='data:text/javascript;base64,'+Buffer.from(estimatesSource.re
 const collectionSource=await readFile(new URL('../recipe-collection.js',import.meta.url),'utf8');
 const recipeFileUrl=async name=>'data:text/javascript;base64,'+Buffer.from(await readFile(new URL('../'+name,import.meta.url),'utf8')).toString('base64');
 let collectionWired=collectionSource.replace("from './recipe-estimates.js'","from '"+estimatesUrl+"'");
-for(const name of ['recipes-indian.js','recipes-asian.js','recipes-mediterranean.js','recipes-global.js','recipes-breakfast.js','recipes-snacks.js'])collectionWired=collectionWired.replace("from './"+name+"'","from '"+await recipeFileUrl(name)+"'");
+for(const name of ['recipes-indian.js','recipes-asian.js','recipes-mediterranean.js','recipes-global.js','recipes-breakfast.js','recipes-snacks.js','recipes-four-cuisines.js'])collectionWired=collectionWired.replace("from './"+name+"'","from '"+await recipeFileUrl(name)+"'");
 const collectionUrl='data:text/javascript;base64,'+Buffer.from(collectionWired).toString('base64');
 const plansUrl='data:text/javascript;base64,'+Buffer.from((await readFile(new URL('../meal-plans.js',import.meta.url),'utf8')).replace("from './recipe-collection.js'","from '"+collectionUrl+"'")).toString('base64');
 const plannerUrl='data:text/javascript;base64,'+Buffer.from(plannerSource.replace("from './food-db.js'","from '"+foodUrl+"'").replace("from './recipe-estimates.js'","from '"+estimatesUrl+"'").replace("from './recipe-collection.js'","from '"+collectionUrl+"'").replace("from './meal-plans.js'","from '"+plansUrl+"'").replace("from './confirmation-dialog.js'","from '"+confirmUrl+"'")).toString('base64');

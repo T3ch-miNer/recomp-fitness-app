@@ -7,9 +7,9 @@ import {MEAL_PLANS,buildMealPlan,planDailyAverage,proteinFamily} from '../meal-p
 const read=f=>readFileSync(new URL('../'+f,import.meta.url),'utf8');
 const list=recipeCollection();
 
-test('the collection has 50 breakfasts and 40 snacks, two servings each',()=>{
+test('the collection has 58 breakfasts and 48 snacks, two servings each',()=>{
  const b=filterCollection(list,{meal:'breakfast'}),s=filterCollection(list,{meal:'snack'});
- assert.equal(b.length,50);assert.equal(s.length,40);
+ assert.equal(b.length,58);assert.equal(s.length,48);
  assert.ok([...b,...s].every(r=>r.servings===2));
  assert.ok(filterCollection(list,{meal:'dinner'}).every(r=>r.servings===4));
  assert.ok(filterCollection(list,{meal:'breakfast',tag:'vegan'}).length>=4);
