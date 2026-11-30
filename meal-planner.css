@@ -70,3 +70,26 @@
 .mp-collection-more h3{font-size:14px;margin:10px 0 4px}
 .mp-collection-more ul{margin:0;padding-left:18px}
 .mp-more{align-items:center;justify-content:center;margin:6px 0 12px}
+
+/* v3.13 breakfasts, snacks and weekly plans */
+.mp-day{display:grid;gap:8px}
+.mp-day-total{font-size:12.5px;font-weight:700;color:var(--accent);white-space:nowrap}
+.mp-slot{display:grid;gap:6px;padding:10px 0 2px;border-top:1px solid var(--line)}
+.mp-slot:first-of-type{border-top:0;padding-top:2px}
+.mp-slot .mp-field{margin:0}
+.mp-lunch{margin:0;padding:8px 10px;border-radius:12px;background:var(--field);font-size:13px}
+.mp-seg{display:flex;gap:4px;padding:4px;border-radius:14px;background:var(--field);margin:10px 0 4px}
+.mp-seg-btn{flex:1;min-height:38px;border:0;border-radius:10px;background:transparent;color:var(--muted);font:inherit;font-size:13px;font-weight:700;cursor:pointer}
+.mp-seg-btn.mp-active{background:var(--panel);color:var(--text);box-shadow:0 1px 3px rgba(0,0,0,.18)}
+.mp-seg-btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.mp-plan{display:grid;gap:8px}
+.mp-plan .mp-between{align-items:flex-start;gap:12px;flex-wrap:nowrap}
+.mp-plan .mp-between>div{min-width:0}
+.mp-plan .mp-button{flex:none}
+.mp-plan-stats{display:flex;gap:16px;font-size:13px;color:var(--muted)}
+.mp-plan-stats b{color:var(--text);font-size:15px}
+.mp-plan-days{margin:6px 0 0;padding:0;list-style:none;display:grid;gap:8px}
+.mp-plan-days li{display:grid;gap:1px;padding:8px 10px;border-radius:12px;background:var(--field);font-size:13px}
+.mp-plan-days li b{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--accent)}
+.mp-plan-days li span{color:var(--muted)}
+.mp-plan-days li span:nth-of-type(2){color:var(--text);font-weight:650}

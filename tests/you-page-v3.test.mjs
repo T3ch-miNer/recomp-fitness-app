@@ -25,10 +25,11 @@ test('You tracks user-created habits and handles missed days without fabricated 
 });
 test('only bounded daily totals are accepted from Android and users can erase them',()=>{
  reset();
- const date='2026-10-27';
+ // Use today: the app drops readings older than 31 days, so a fixed date stops working.
+ const iso=d=>d.toISOString().slice(0,10),date=iso(new Date()),earlier=iso(new Date(Date.now()-86400000));
  assert.throws(()=>validateDeviceDay({date,screenMinutes:-2,unlocks:0},date),/Invalid/);
  assert.throws(()=>validateDeviceDay({date,screenMinutes:4,unlocks:1.5},date),/Invalid/);
- assert.throws(()=>validateDeviceDay({date:'2026-10-26',screenMinutes:4,unlocks:1},date),/Unexpected date/);
+ assert.throws(()=>validateDeviceDay({date:earlier,screenMinutes:4,unlocks:1},date),/Unexpected date/);
  rememberDeviceDay({date,screenMinutes:71.8,unlocks:12});
  assert.equal(getYouData().device[date].screenMinutes,72);
  clearDeviceDays();
