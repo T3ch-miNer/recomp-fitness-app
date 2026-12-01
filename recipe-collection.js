@@ -11,6 +11,7 @@ import {MEDITERRANEAN_RECIPES} from './recipes-mediterranean.js';
 import {GLOBAL_RECIPES} from './recipes-global.js';
 import {BREAKFAST_RECIPES} from './recipes-breakfast.js';
 import {SNACK_RECIPES} from './recipes-snacks.js';
+import {FOUR_CUISINE_DINNERS,FOUR_CUISINE_BREAKFASTS,FOUR_CUISINE_SNACKS} from './recipes-four-cuisines.js';
 
 // Dinners make four servings (dinner tonight and lunch tomorrow for two);
 // breakfasts and snacks make two (one each).
@@ -27,6 +28,8 @@ export const COLLECTION_REGIONS=Object.freeze([
  ['all','All cuisines'],['indian','Indian'],['asian','East & Southeast Asian'],
  ['mediterranean','Mediterranean & Middle Eastern'],['americas','The Americas & Caribbean'],['europe-africa','British, European & African']
 ]);
+// Single cuisines offered directly in the Cuisine filter as 'c:<name>'.
+export const FEATURED_CUISINES=Object.freeze(['Italian','Japanese','Korean','Lebanese','Thai','Chinese','Mexican','Greek']);
 const REGION_OF={
  indian:/indian|goan|maharashtrian|kerala|kolkata|andhra|mumbai|hyderabadi|punjabi|bengali|mangalorean|konkan|kashmiri|mughlai|parsi|gujarati|indo-chinese/i,
  asian:/thai|malaysian|vietnamese|singaporean|japanese|chinese|sichuan|indonesian|cantonese|korean|east asian/i,
@@ -183,9 +186,9 @@ let built=null;
 export function recipeCollection(){
  if(built)return built;
  const sources=[
-  ...[...R,...INDIAN_RECIPES,...ASIAN_RECIPES,...MEDITERRANEAN_RECIPES,...GLOBAL_RECIPES].map(row=>[row,'dinner',4]),
-  ...BREAKFAST_RECIPES.map(row=>[row,'breakfast',2]),
-  ...SNACK_RECIPES.map(row=>[row,'snack',2])
+  ...[...R,...INDIAN_RECIPES,...ASIAN_RECIPES,...MEDITERRANEAN_RECIPES,...GLOBAL_RECIPES,...FOUR_CUISINE_DINNERS].map(row=>[row,'dinner',4]),
+  ...[...BREAKFAST_RECIPES,...FOUR_CUISINE_BREAKFASTS].map(row=>[row,'breakfast',2]),
+  ...[...SNACK_RECIPES,...FOUR_CUISINE_SNACKS].map(row=>[row,'snack',2])
  ];
  built=Object.freeze(sources.map(([[id,name,base,mins,cuisine,protein,diet,ingredients,steps],meal,servings])=>{
   const items=parse(ingredients);
@@ -205,7 +208,7 @@ export function recipeCollection(){
 }
 export function filterCollection(list,{tag='all',query='',region='all',meal='dinner'}={}){
  const q=String(query).trim().toLowerCase();
- return list.filter(r=>(meal==='any'||r.meal===meal)&&r.tags.includes(tag)&&(region==='all'||r.region===region)&&(!q||(r.name+' '+r.cuisine+' '+r.ingredients.map(i=>i.name).join(' ')).toLowerCase().includes(q)));
+ return list.filter(r=>(meal==='any'||r.meal===meal)&&r.tags.includes(tag)&&(region==='all'||r.region===region||(region.startsWith('c:')&&r.cuisine.toLowerCase()===region.slice(2).toLowerCase()))&&(!q||(r.name+' '+r.cuisine+' '+r.ingredients.map(i=>i.name).join(' ')).toLowerCase().includes(q)));
 }
 // A copy for the user's recipe book, which they can edit freely.
 export function recipeFromCollection(r){

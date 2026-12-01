@@ -50,8 +50,8 @@ test('filters cover every tag and search looks at ingredients too',()=>{
  for(const [tag] of COLLECTION_TAGS)assert.ok(filterCollection(list,{tag}).length>=4,'tag '+tag);
  assert.equal(filterCollection(list,{tag:'all',meal:'any'}).length,list.length);
  assert.equal(filterCollection(list,{tag:'all'}).length,list.filter(r=>r.meal==='dinner').length,'dinners by default');
- assert.equal(filterCollection(list,{meal:'breakfast'}).length,50);
- assert.equal(filterCollection(list,{meal:'snack'}).length,40);
+ assert.equal(filterCollection(list,{meal:'breakfast'}).length,58);
+ assert.equal(filterCollection(list,{meal:'snack'}).length,48);
  assert.ok(filterCollection(list,{tag:'vegan'}).every(r=>r.tags.includes('vegetarian')));
  assert.ok(filterCollection(list,{tag:'beef-turkey'}).every(r=>!r.tags.includes('chicken')));
  assert.ok(filterCollection(list,{region:'indian'}).length>=50);
