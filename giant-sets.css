@@ -62,3 +62,21 @@
 .custom-group-members .check-task{margin:0;min-height:42px;display:flex;align-items:center;gap:10px;line-height:1.4}
 .custom-group-members .checkbox{flex:0 0 auto}
 @media(max-width:370px){.custom-group-tools .template-editor-row{flex-wrap:wrap}.custom-group-members{max-height:220px}}
+
+/* v3.15 timed exercises and round prompts */
+.giant-hold-start{margin-bottom:.5rem}
+.giant-hold{display:grid;justify-items:center;gap:.35rem;padding:1rem;margin-bottom:.5rem;border-radius:18px;background:color-mix(in srgb,var(--accent,#6331FB) 14%,transparent);border:1px solid color-mix(in srgb,var(--accent,#6331FB) 40%,transparent)}
+.giant-hold .hold-clock{font-size:3rem;line-height:1;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.giant-hold span{opacity:.75;font-size:.9rem}
+.giant-hold-buttons{display:flex;gap:.5rem;width:100%}
+.giant-hold-buttons .btn{flex:1}
+.giant-round-done{display:grid;gap:.4rem;margin:.75rem 0;padding:1rem;border-radius:18px;background:color-mix(in srgb,var(--accent,#6331FB) 14%,transparent);border:1px solid color-mix(in srgb,var(--accent,#6331FB) 45%,transparent)}
+.giant-round-done b{font-size:1.05rem}
+.giant-round-done span{opacity:.8;font-size:.9rem}
+.giant-rest{display:grid;justify-items:center;gap:.25rem;padding:.5rem 0}
+.giant-rest .inline-timer{font-size:2.6rem;line-height:1;font-variant-numeric:tabular-nums}
+.giant-rest-label{opacity:.7;font-size:.8rem;text-transform:uppercase;letter-spacing:.08em}
+/* v3.15 exercise pictures */
+.exercise-picture{position:relative;display:block;width:100%;padding:0;margin:.25rem 0 .75rem;border:0;border-radius:16px;overflow:hidden;background:var(--panel2,#1d2936);aspect-ratio:16/9;cursor:pointer}
+.exercise-picture img{display:block;width:100%;height:100%;object-fit:cover}
+.exercise-picture-label{position:absolute;left:.6rem;bottom:.6rem;padding:.3rem .65rem;border-radius:999px;background:rgba(0,0,0,.6);color:#fff;font-size:.8rem;font-weight:600}

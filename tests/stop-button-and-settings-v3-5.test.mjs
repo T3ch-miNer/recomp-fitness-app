@@ -16,7 +16,7 @@ test('the floating workout bar has a stop button that offers Save, Discard or Ca
 });
 
 test('Save from the stop dialog saves without asking twice; Discard clears only the session',()=>{
- assert.match(app,/async function finishWorkout\(\{confirmed=false\}=\{\}\)/);
+ assert.match(app,/async function finishWorkout\(\{confirmed=false,auto=false\}=\{\}\)/);
  assert.match(app,/if\(!confirmed&&!await confirmInApp\('Finish this workout/);
  assert.match(app,/case 'stop-save':modal=null;render\(\);await finishWorkout\(\{confirmed:true\}\);/);
  assert.match(app,/case 'stop-discard':if\(state\.session\)\{modal=null;musclePage=false;state\.session=null;/);

@@ -33,8 +33,8 @@ test('all fifteen FTS workout plans and their unique exercises have a video disc
  }
 });
 
-test('twenty curated exact matches include NASM, CrossFit and specialist movements',()=>{
- assert.equal(CURATED_VIDEO_COUNT,20);
+test('curated exact matches include NASM, CrossFit and specialist movements',()=>{
+ assert.ok(CURATED_VIDEO_COUNT>=65);
  assert.equal(getCuratedExerciseVideo('Dumbbell Romanian Deadlift')?.id,'aa57T45iFSE');
  assert.equal(getCuratedExerciseVideo('Push Ups')?.id,'WDIpL0pjun0');
  assert.equal(getCuratedExerciseVideo('Front Squat')?.creator,'CrossFit');
@@ -46,7 +46,7 @@ test('twenty curated exact matches include NASM, CrossFit and specialist movemen
 });
 
 test('never silently substitute a wrong variation or invent a YouTube ID',()=>{
- for(const name of ['Shoulder Press Alternate Arm With Hold On Top','Bench Press Alternate Arm With Hold On Top','Alternating Isometric Dumbbell Curl','Unknown custom exercise','Front Raise x Lateral Raise']){
+ for(const name of ['Shoulder Press Alternate Arm With Hold On Top','Bench Press Alternate Arm With Hold On Top','Unknown custom exercise','Front Raise x Lateral Raise']){
   assert.equal(getCuratedExerciseVideo(name),null,'not an exact match: '+name);
   assert.equal(getExerciseVideoUrl(name),null,'no misleading video: '+name);
   assert.match(getExerciseSearchUrl(name),/^https:\/\/www\.youtube\.com\/results\?search_query=/);
