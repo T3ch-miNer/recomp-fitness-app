@@ -22,3 +22,12 @@ test('the app completes the set when the hold timer ends and shows a repeat prom
  assert.match(app,/case 'hold-start'/);assert.match(app,/left<=0\)\{s\.hold=null;[^}]*tickSet\(h\.ex,h\.set\)/);
  assert.match(view,/Repeat the circuit from/);assert.match(view,/complete<\/b>/);
 });
+
+test('v3.15 rounds show their rest countdown and the last set finishes the workout',()=>{
+ const app=readFileSync(new URL('../app.js',import.meta.url),'utf8');
+ const view=readFileSync(new URL('../giant-set-view.js',import.meta.url),'utf8');
+ assert.match(app,/restSheet=seconds>0;restAlertedFor=null;/);
+ assert.match(view,/class=\\?"inline-timer\\?"/);
+ assert.match(app,/finishWorkout\(\{confirmed:true,auto:true\}\)/);
+ assert.match(app,/saved automatically/);
+});

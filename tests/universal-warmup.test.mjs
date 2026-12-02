@@ -40,7 +40,7 @@ test('warm-up sits before workout mode controls, exercises and giant-set rounds'
  const view=app.slice(begin,end);
  assert.ok(view.includes('${warmupView(s)}'));
  assert.ok(view.indexOf('${warmupView(s)}')<view.indexOf('giant-view-toggle'));
- assert.ok(view.indexOf('${warmupView(s)}')<view.indexOf('renderGiantSetView(s)'));
+ assert.ok(view.indexOf('${warmupView(s)}')<view.indexOf('renderGiantSetView(s,'));
  assert.ok(view.indexOf('${warmupView(s)}')<view.indexOf('s.exercises.map('));
  assert.match(app,/warmupStatus:'pending'/);
  assert.match(app,/case 'warmup-finish'/);

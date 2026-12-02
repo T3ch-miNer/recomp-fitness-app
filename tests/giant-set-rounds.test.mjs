@@ -127,7 +127,7 @@ test('custom exercise names and coach notes are escaped',()=>{
 });
 test('app uses same set completion and detailed view, skippable suggested rest, no data reset',()=>{
  assert.match(app,/getGiantGroups\(s\)/);
- assert.match(app,/renderGiantSetView\(s\)/);
+ assert.match(app,/renderGiantSetView\(s,/);
  assert.match(app,/case 'giant-view'/);
  assert.match(app,/case 'giant-round'/);
  assert.match(app,/case 'giant-group'/);
@@ -146,7 +146,7 @@ test('app uses same set completion and detailed view, skippable suggested rest, 
 test('PWA caches new round tracker and keeps existing premium colours',()=>{
  for(const name of ['giant-sets.js','giant-set-view.js','giant-sets.css','custom-giant-sets.js'])assert.ok(sw.includes("'./"+name+"'"));
  assert.ok(sw.includes(CACHE));
- assert.match(index,/giant-sets\.css\?v=2\.6/);
+ assert.match(index,/giant-sets\.css\?v=3\.15/);
  assert.ok(index.includes(APP_SCRIPT));
  assert.match(css,/var\(--accent\)/);
  assert.match(css,/var\(--panel\)/);

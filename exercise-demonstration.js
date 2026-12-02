@@ -20,7 +20,7 @@ export function renderExerciseDemonstration(exercise,{playing=false}={}){
    </div>
    ${video?`<div class="exercise-demo-media">
       ${playing?`<iframe class="exercise-demo-frame" loading="lazy" src="${video}" title="${safeName} demonstration by ${escapeHtml(details?.creator||'video creator')}" allow="accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>`:
-       `<button class="exercise-demo-play" type="button" data-action="load-exercise-video" aria-label="Play demonstration for ${safeName}">▶ <span>Play demonstration</span></button>`}
+       `<button class="exercise-demo-play" type="button" data-action="load-exercise-video" aria-label="Play demonstration for ${safeName}"${details?.id?` style="background-image:linear-gradient(rgba(0,0,0,.35),rgba(0,0,0,.35)),url('https://i.ytimg.com/vi/${details.id}/hqdefault.jpg');background-size:cover;background-position:center;color:#fff"`:''}>▶ <span>Play demonstration</span></button>`}
      </div>
      <p class="hint">${escapeHtml(details?.title||name)} · ${escapeHtml(details?.creator||'Video creator')}. Requires internet. If playback is blocked, open the YouTube link.</p>
    `:''}

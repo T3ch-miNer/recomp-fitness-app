@@ -14,7 +14,7 @@ function holdControls(session,e,i,round,set){
  }
  return `<button type="button" class="btn primary block giant-hold-start" data-action="hold-start" data-ex="${i}" data-set="${round}">▶ Start ${seconds>=60&&seconds%60===0?seconds/60+' min':seconds+' s'} timer</button>`;
 }
-export function renderGiantSetView(session){
+export function renderGiantSetView(session,{picture=()=>''}={}){
  const groups=getGiantGroups(session);
  if(!groups.length)return '';
  const cursor=pickGiantCursor(session,groups);
@@ -41,7 +41,7 @@ export function renderGiantSetView(session){
     <span class="giant-exercise-info"><b>${ref} · ${safe(e.name)}</b><small>${alternateOf!=null?'Optional choice instead of '+safe(primary)+' · ':done?'Completed · ':active?'Current · ':'Up next · '}${target}</small></span>
     <span class="giant-exercise-status">${done?'Done':alternateOf!=null?'Option':active?'Now':'View'}</span>
    </button>
-   ${active?`<div class="giant-active-fields">
+   ${active?`${picture(e.name,i)}<div class="giant-active-fields">
     <div class="giant-input-pair">
      <label><span>Weight (kg)</span><input class="input set-input" data-setfield="kg" data-ex="${i}" data-set="${round}" aria-label="Weight for ${safe(e.name)} round ${round+1}" type="number" inputmode="decimal" min="0" step="0.5" value="${Number(set.kg)>0?value:''}" placeholder="—"/></label>
      <label><span>${unit==='sec'?'Seconds':unit==='min'?'Minutes':'Reps'}</span><input class="input set-input" data-setfield="reps" data-ex="${i}" data-set="${round}" aria-label="${unit} for ${safe(e.name)} round ${round+1}" type="number" inputmode="numeric" min="0" step="1" value="${reps}"/></label>
@@ -64,7 +64,7 @@ export function renderGiantSetView(session){
   <div class="giant-group-tabs" role="group" aria-label="Choose exercise group">${groups.map(g=>`<button type="button" data-action="giant-group" data-group="${safe(g.id)}" aria-pressed="${g.id===selected.id}" class="${g.id===selected.id?'selected':''}">Group ${safe(g.id)}${Array.from({length:g.rounds},(_,r)=>isRoundDone(g,r)).every(Boolean)?' ✓':''}</button>`).join('')}</div>
   <div class="giant-round-tabs" role="group" aria-label="Choose ${phase.toLowerCase()}">${Array.from({length:selected.rounds},(_,r)=>`<button type="button" data-action="giant-round" data-round="${r}" aria-pressed="${r===round}" class="${r===round?'selected':''} ${isRoundDone(selected,r)?'done':''}">${phase} ${r+1}${isRoundDone(selected,r)?' ✓':''}</button>`).join('')}</div>
   <div class="giant-round-progress" role="status">${phase} ${round+1}: ${roundDone} of ${required.length} exercise${required.length!==1?'s':''} completed</div>
-  ${completeRounds===selected.rounds?`<div class="giant-round-done is-final" role="status"><b>✓ Group ${safe(selected.id)} complete</b><span>All ${selected.rounds} ${phase.toLowerCase()}${selected.rounds!==1?'s':''} done. Move on to the next group.</span></div>`:round>0&&isRoundDone(selected,round-1)&&roundDone===0?`<div class="giant-round-done" role="status"><b>✓ ${phase} ${round} of ${selected.rounds} complete</b><span>${selected.kind==='single'?'Rest, then do set '+(round+1)+'.':'Repeat the circuit from '+safe(available[0]?.exercise.ref||selected.id+'1')+' for '+phase.toLowerCase()+' '+(round+1)+'.'}</span></div>`:''}
+  ${completeRounds===selected.rounds?`<div class="giant-round-done is-final" role="status"><b>✓ Group ${safe(selected.id)} complete</b><span>All ${selected.rounds} ${phase.toLowerCase()}${selected.rounds!==1?'s':''} done. Move on to the next group.</span></div>`:round>0&&isRoundDone(selected,round-1)&&roundDone===0?`<div class="giant-round-done" role="status"><b>✓ ${phase} ${round} of ${selected.rounds} complete</b>${session.rest?`<div class="giant-rest"><span class="giant-rest-label">Rest</span><b class="inline-timer">${clock(holdRemainingMs(session.rest))}</b><div class="giant-hold-buttons"><button type="button" class="btn ghost" data-action="timer-plus">+15 s</button><button type="button" class="btn ghost" data-action="timer-skip">Skip rest</button></div></div>`:''}<span>${selected.kind==='single'?'Rest, then do set '+(round+1)+'.':'Repeat the circuit from '+safe(available[0]?.exercise.ref||selected.id+'1')+' for '+phase.toLowerCase()+' '+(round+1)+'.'}</span></div>`:''}
   <div class="giant-exercises">${steps}</div>
   <div class="giant-round-foot"><span>${isRoundDone(selected,round)?phase+' completed. Rest as needed before continuing.':selected.kind==='single'?'Complete the set, then continue to the next one.':'Complete the exercises shown in order.'}</span></div>
   ${selected.kind==='mixed'?'<p class="giant-other-note">Different numbers of sets are recorded. Later stages show only exercises with a corresponding set. Some movements may be alternatives, so check your coach notes.</p>':''}
