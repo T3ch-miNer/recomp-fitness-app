@@ -6,7 +6,7 @@ import {renderExerciseDemonstration} from './exercise-demonstration.js';
 import {createWorkoutBackGuard} from './workout-back.js';
 import {createPageHistory} from './page-history.js';
 import {getGiantGroups,isRoundDone,pickGiantCursor,nextIncompleteStep} from './giant-sets.js';
-import {renderGiantSetView} from './giant-set-view.js';
+import {renderGiantSetView,holdSecondsFor,holdRemainingMs} from './giant-set-view.js';
 import {renderMuscleFocus,renderMuscleFocusLink} from './muscle-focus.js';
 import {nextBackStep,createPageTrail} from './back-navigation.js';
 import {moodSeries,workoutWeeks,weekStreak,screenWeek,weeklyInsight,moodCard,trainingCard,phoneCard} from './you-insights.js';
@@ -1520,7 +1520,9 @@ function playWaterSound(force=false){
  }catch(e){console.warn('Water sound unavailable',e);}
 }
 async function chime(){try{audioContext=audioContext||new(window.AudioContext||window.webkitAudioContext)();await audioContext.resume();const start=audioContext.currentTime;for(let i=0;i<3;i++){const osc=audioContext.createOscillator(),gain=audioContext.createGain();osc.type='sine';osc.frequency.value=[660,880,1046][i];gain.gain.setValueAtTime(.0001,start+i*.16);gain.gain.exponentialRampToValueAtTime(.2,start+i*.16+.015);gain.gain.exponentialRampToValueAtTime(.0001,start+i*.16+.2);osc.connect(gain).connect(audioContext.destination);osc.start(start+i*.16);osc.stop(start+i*.16+.22);}navigator.vibrate?.([150,80,150]);}catch(err){console.warn('Sound unavailable',err);}}
-function timerTick(){const s=state?.session;if(!s)return;for(const el of document.querySelectorAll('.elapsed'))el.textContent=elapsed(s.startedAt);if(s.rest){let remaining=restLeft();for(const el of document.querySelectorAll('.inline-timer,#main-timer'))el.textContent=clock(remaining);const ringBar=document.getElementById('rest-ring-bar');if(ringBar)ringBar.style.strokeDashoffset=(REST_CIRC*(1-restFraction())).toFixed(1);if(remaining<=0&&!s.rest.paused){let id=s.rest.id;if(restAlertedFor!==id){restAlertedFor=id;chime();notify('Rest over. The bar misses you.');if(typeof Notification !== 'undefined' && Notification.permission==='granted' && navigator.serviceWorker?.controller){navigator.serviceWorker.ready.then(reg=>reg.showNotification('Rest complete',{body:'You’re ready for your next set.',icon:'./icon.svg',tag:'rest-complete'})).catch(()=>{});}}
+function holdTick(s){const h=s.hold;if(!h)return;const left=holdRemainingMs(h);for(const el of document.querySelectorAll('.hold-clock')){const t=Math.ceil(left/1000);el.textContent=Math.floor(t/60)+':'+String(t%60).padStart(2,'0');}
+ if(!h.paused&&left<=0){s.hold=null;void chime();haptic('success',true);const set=s.exercises[h.ex]?.sets?.[h.set];if(set&&!set.done)tickSet(h.ex,h.set);else persist().then(render);}}
+function timerTick(){const s=state?.session;if(!s)return;holdTick(s);for(const el of document.querySelectorAll('.elapsed'))el.textContent=elapsed(s.startedAt);if(s.rest){let remaining=restLeft();for(const el of document.querySelectorAll('.inline-timer,#main-timer'))el.textContent=clock(remaining);const ringBar=document.getElementById('rest-ring-bar');if(ringBar)ringBar.style.strokeDashoffset=(REST_CIRC*(1-restFraction())).toFixed(1);if(remaining<=0&&!s.rest.paused){let id=s.rest.id;if(restAlertedFor!==id){restAlertedFor=id;chime();notify('Rest over. The bar misses you.');if(typeof Notification !== 'undefined' && Notification.permission==='granted' && navigator.serviceWorker?.controller){navigator.serviceWorker.ready.then(reg=>reg.showNotification('Rest complete',{body:'You’re ready for your next set.',icon:'./icon.svg',tag:'rest-complete'})).catch(()=>{});}}
 s.rest=null;restSheet=false;persist().then(render);}}}
 
 async function loadPhotoUrls(){for(const p of state.photos){if(photoUrls.has(p.id))continue;try{let blob=await getPhoto(p.id);if(!blob && p.cloudPath && cloud.getSession() && navigator.onLine){blob=await cloud.downloadPhoto(p.cloudPath);await putPhoto(p.id,blob);}if(blob)photoUrls.set(p.id,URL.createObjectURL(blob));}catch(err){console.warn('Photo unavailable',err);}}}
@@ -1828,7 +1830,12 @@ async function handleAction(el,event){const a=el.dataset.action;if(a==='close-mo
   s.giantCursor={group:group.id,round:cursor.round,index};s.activeIndex=index;render();await persist();break;
  }
  case 'expand-exercise':{const wasOpen=exerciseOpen;exerciseOpen=Number(el.dataset.index);if(state.session)state.session.activeIndex=exerciseOpen;await put('state',state);render();if(wasOpen!==exerciseOpen)runMotion('playExerciseOpen',document.querySelector(`[data-ex-card="${exerciseOpen}"]`));break;}
- case 'tick-set':tickSet(Number(el.dataset.ex),Number(el.dataset.set));break;
+ case 'tick-set':if(state.session?.hold&&state.session.hold.ex===Number(el.dataset.ex))state.session.hold=null;tickSet(Number(el.dataset.ex),Number(el.dataset.set));break;
+ case 'hold-start':{const s=state.session;if(!s)break;const ex=Number(el.dataset.ex),set=Number(el.dataset.set),e=s.exercises[ex];const seconds=holdSecondsFor(e,e?.sets?.[set]);if(!seconds)break;
+  s.hold={ex,set,totalSeconds:seconds,endsAt:Date.now()+seconds*1000,remainingMs:seconds*1000,paused:false};s.rest=null;restSheet=false;haptic('tap');
+  if(!restAlertsPrepared){restAlertsPrepared=true;void prepareRestAlerts();}render();await persist();break;}
+ case 'hold-pause':{const h=state.session?.hold;if(!h)break;if(h.paused){h.endsAt=Date.now()+h.remainingMs;h.paused=false;}else{h.remainingMs=holdRemainingMs(h);h.paused=true;}render();await persist();break;}
+ case 'hold-stop':if(state.session){state.session.hold=null;render();await persist();}break;
  case 'add-session-exercise':if(state.session){modal={type:'session-exercise'};render();}break;
  case 'remove-session-exercise':{
   const s=state.session,index=Number(el.dataset.index),exercise=s?.exercises?.[index];

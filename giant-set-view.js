@@ -1,5 +1,19 @@
 import {getGiantGroups,isRoundDone,pickGiantCursor,ungroupedExerciseIndices,availableItemsForStage,requiredItemsForStage,isItemSatisfied} from './giant-sets.js';
 const safe=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const clock=ms=>{const t=Math.max(0,Math.ceil(ms/1000));return Math.floor(t/60)+':'+String(t%60).padStart(2,'0');};
+// Seconds a timed exercise should run for, from the value in its Seconds/Minutes box.
+export function holdSecondsFor(exercise,set){const v=Number(set?.reps);if(!(v>0))return 0;return Math.round(exercise?.unit==='minutes'?v*60:exercise?.unit==='seconds'?v:0);}
+export function holdRemainingMs(hold,now=Date.now()){if(!hold)return 0;return Math.max(0,hold.paused?hold.remainingMs:hold.endsAt-now);}
+function holdControls(session,e,i,round,set){
+ const seconds=holdSecondsFor(e,set),hold=session.hold;
+ if(!seconds||set?.done)return '';
+ if(hold&&hold.ex===i&&hold.set===round){
+  const left=holdRemainingMs(hold);
+  return `<div class="giant-hold is-running" role="timer" aria-live="off"><b class="hold-clock" data-hold-total="${hold.totalSeconds}">${clock(left)}</b><span>${safe(e.name)}</span>
+   <div class="giant-hold-buttons"><button type="button" class="btn ghost" data-action="hold-pause">${hold.paused?'Resume':'Pause'}</button><button type="button" class="btn ghost" data-action="hold-stop">Stop</button></div></div>`;
+ }
+ return `<button type="button" class="btn primary block giant-hold-start" data-action="hold-start" data-ex="${i}" data-set="${round}">▶ Start ${seconds>=60&&seconds%60===0?seconds/60+' min':seconds+' s'} timer</button>`;
+}
 export function renderGiantSetView(session){
  const groups=getGiantGroups(session);
  if(!groups.length)return '';
@@ -32,7 +46,8 @@ export function renderGiantSetView(session){
      <label><span>Weight (kg)</span><input class="input set-input" data-setfield="kg" data-ex="${i}" data-set="${round}" aria-label="Weight for ${safe(e.name)} round ${round+1}" type="number" inputmode="decimal" min="0" step="0.5" value="${Number(set.kg)>0?value:''}" placeholder="—"/></label>
      <label><span>${unit==='sec'?'Seconds':unit==='min'?'Minutes':'Reps'}</span><input class="input set-input" data-setfield="reps" data-ex="${i}" data-set="${round}" aria-label="${unit} for ${safe(e.name)} round ${round+1}" type="number" inputmode="numeric" min="0" step="1" value="${reps}"/></label>
     </div>
-    <button type="button" class="btn ${done?'giant-undo':'primary'} block giant-complete" data-action="tick-set" data-ex="${i}" data-set="${round}">${done?'Undo completed set':'✓ Complete & next exercise'}</button>
+    ${holdControls(session,e,i,round,set)}
+    <button type="button" class="btn ${done?'giant-undo':holdSecondsFor(e,set)?'ghost':'primary'} block giant-complete" data-action="tick-set" data-ex="${i}" data-set="${round}">${done?'Undo completed set':'✓ Complete & next exercise'}</button>
     <div class="giant-quick-actions">
      <button class="btn ghost" data-action="exercise-video" data-index="${i}">Demonstration</button>
      <button class="btn ghost" data-action="exercise-notes" data-index="${i}">Notes</button>
@@ -49,6 +64,7 @@ export function renderGiantSetView(session){
   <div class="giant-group-tabs" role="group" aria-label="Choose exercise group">${groups.map(g=>`<button type="button" data-action="giant-group" data-group="${safe(g.id)}" aria-pressed="${g.id===selected.id}" class="${g.id===selected.id?'selected':''}">Group ${safe(g.id)}${Array.from({length:g.rounds},(_,r)=>isRoundDone(g,r)).every(Boolean)?' ✓':''}</button>`).join('')}</div>
   <div class="giant-round-tabs" role="group" aria-label="Choose ${phase.toLowerCase()}">${Array.from({length:selected.rounds},(_,r)=>`<button type="button" data-action="giant-round" data-round="${r}" aria-pressed="${r===round}" class="${r===round?'selected':''} ${isRoundDone(selected,r)?'done':''}">${phase} ${r+1}${isRoundDone(selected,r)?' ✓':''}</button>`).join('')}</div>
   <div class="giant-round-progress" role="status">${phase} ${round+1}: ${roundDone} of ${required.length} exercise${required.length!==1?'s':''} completed</div>
+  ${completeRounds===selected.rounds?`<div class="giant-round-done is-final" role="status"><b>✓ Group ${safe(selected.id)} complete</b><span>All ${selected.rounds} ${phase.toLowerCase()}${selected.rounds!==1?'s':''} done. Move on to the next group.</span></div>`:round>0&&isRoundDone(selected,round-1)&&roundDone===0?`<div class="giant-round-done" role="status"><b>✓ ${phase} ${round} of ${selected.rounds} complete</b><span>${selected.kind==='single'?'Rest, then do set '+(round+1)+'.':'Repeat the circuit from '+safe(available[0]?.exercise.ref||selected.id+'1')+' for '+phase.toLowerCase()+' '+(round+1)+'.'}</span></div>`:''}
   <div class="giant-exercises">${steps}</div>
   <div class="giant-round-foot"><span>${isRoundDone(selected,round)?phase+' completed. Rest as needed before continuing.':selected.kind==='single'?'Complete the set, then continue to the next one.':'Complete the exercises shown in order.'}</span></div>
   ${selected.kind==='mixed'?'<p class="giant-other-note">Different numbers of sets are recorded. Later stages show only exercises with a corresponding set. Some movements may be alternatives, so check your coach notes.</p>':''}
