@@ -78,6 +78,11 @@ jobs:
           "$AAPT" dump badging "$WEAR" | grep -F "package: name='com.t3chminer.recomp.beta'"
           "$AAPT" dump badging "$WEAR" | grep -F "uses-feature: name='android.hardware.type.watch'"
           echo "::notice title=Watch APK::$(du -h "$WEAR" | cut -f1)"
+          SIGNER="$ANDROID_HOME/build-tools/36.0.0/apksigner"
+          PHONE_CERT=$("$SIGNER" verify --print-certs android/app/build/outputs/apk/debug/app-debug.apk | grep -m1 "SHA-256" | awk '{print $NF}')
+          WEAR_CERT=$("$SIGNER" verify --print-certs "$WEAR" | grep -m1 "SHA-256" | awk '{print $NF}')
+          echo "::notice title=Signing key::phone ${PHONE_CERT:0:16} watch ${WEAR_CERT:0:16}"
+          [ "$PHONE_CERT" = "$WEAR_CERT" ] || { echo "::error::Phone and watch APKs are signed differently and cannot pair"; exit 1; }
       - name: Report APK details
         run: |
           APK=android/app/build/outputs/apk/debug/app-debug.apk
