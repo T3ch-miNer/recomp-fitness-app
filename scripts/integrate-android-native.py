@@ -23,7 +23,7 @@ shutil.copy2(root/'android-src'/'PermissionsRationaleActivity.java',main/'Permis
 shutil.copy2(root/'android-src'/'RecompClerkApplication.kt',main/'RecompClerkApplication.kt')
 native=base/'java'/'com'/'recomp'/'health'
 native.mkdir(parents=True,exist_ok=True)
-for f in ('RecompHealthPlugin.kt','RecompWellbeingPlugin.kt','RecompAuthPlugin.kt'):
+for f in ('RecompHealthPlugin.kt','RecompWellbeingPlugin.kt','RecompAuthPlugin.kt','RecompWearPlugin.kt'):
     shutil.copy2(root/'android-health-connect'/f,native/f)
 
 # Kotlin 2.3 + Capacitor v8 Android Gradle 8.13/Gradle 8.14.3.
@@ -39,7 +39,7 @@ content=root_gradle.read_text()
 needle="classpath 'com.android.tools.build:gradle:8.13.0'"
 if needle not in content:
     raise SystemExit('Unexpected Capacitor version: AGP classpath not found')
-content=content.replace(needle,needle+"\n        classpath 'org.jetbrains.kotlin:kotlin-gradle-plugin:2.3.0'",1)
+content=content.replace(needle,needle+"\n        classpath 'org.jetbrains.kotlin:kotlin-gradle-plugin:2.3.0'\n        classpath 'org.jetbrains.kotlin:compose-compiler-gradle-plugin:2.3.0'",1)
 root_gradle.write_text(content)
 
 app_gradle=app/'build.gradle'
@@ -54,6 +54,8 @@ dependencies {
     implementation 'com.clerk:clerk-android-api:1.1.6'
     implementation 'androidx.health.connect:connect-client:1.1.0'
     implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2'
+    // v3.17 Wear OS companion link (Wearable Data Layer).
+    implementation 'com.google.android.gms:play-services-wearable:19.0.0'
 }
 """
 # Keep debug builds independent of the originally installed Recomp package.
@@ -192,5 +194,21 @@ styles_xml=styles.read_text()
 if 'windowSplashScreenBackground' not in styles_xml:
     styles_xml=styles_xml.replace('<item name="android:background">@drawable/splash</item>','<item name="android:background">@drawable/splash</item>\n        <item name="windowSplashScreenBackground">@color/ic_launcher_background</item>',1)
     styles.write_text(styles_xml)
+
+# v3.17 Wear OS companion: a separate :wear module built with the same debug
+# key and application ID as the phone app, so the Data Layer pairs them.
+wear_src=root/'android-wear'
+wear_dst=android/'wear'
+if wear_dst.exists():shutil.rmtree(wear_dst)
+shutil.copytree(wear_src,wear_dst)
+wear_res=wear_dst/'src'/'main'/'res'
+for density in ['mdpi','hdpi','xhdpi','xxhdpi','xxxhdpi']:
+    target=wear_res/f'mipmap-{density}'
+    target.mkdir(parents=True,exist_ok=True)
+    shutil.copyfile(icons/f'mipmap-{density}'/'ic_launcher_round.png',target/'ic_launcher.png')
+settings=android/'settings.gradle'
+settings_txt=settings.read_text()
+if "include ':wear'" not in settings_txt:
+    settings.write_text(settings_txt.rstrip()+"\ninclude ':wear'\n")
 
 print('Integrated RecompHealth and RecompWellbeing with opt-in Android permissions, the reminder icon, and the Recomp launcher icon and launch images.')

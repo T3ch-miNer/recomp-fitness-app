@@ -14,6 +14,7 @@ on:
       - 'tests/**'
       - 'android-src/**'
       - 'android-health-connect/**'
+      - 'android-wear/**'
       - '*.js'
       - '*.css'
       - 'index.html'
@@ -66,10 +67,22 @@ jobs:
         working-directory: android
         run: |
           chmod +x ./gradlew
-          ./gradlew :app:assembleDebug --no-daemon --stacktrace
+          ./gradlew :app:assembleDebug :wear:assembleDebug --no-daemon --stacktrace
       - name: Verify side-by-side beta application ID
         run: |
           "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging android/app/build/outputs/apk/debug/app-debug.apk | grep -F "package: name='com.t3chminer.recomp.beta'"
+      - name: Verify watch app pairs with the phone app
+        run: |
+          AAPT="$ANDROID_HOME/build-tools/36.0.0/aapt"
+          WEAR=android/wear/build/outputs/apk/debug/wear-debug.apk
+          "$AAPT" dump badging "$WEAR" | grep -F "package: name='com.t3chminer.recomp.beta'"
+          "$AAPT" dump badging "$WEAR" | grep -F "uses-feature: name='android.hardware.type.watch'"
+          echo "::notice title=Watch APK::$(du -h "$WEAR" | cut -f1)"
+          SIGNER="$ANDROID_HOME/build-tools/36.0.0/apksigner"
+          PHONE_CERT=$("$SIGNER" verify --print-certs android/app/build/outputs/apk/debug/app-debug.apk | grep -m1 "SHA-256" | awk '{print $NF}')
+          WEAR_CERT=$("$SIGNER" verify --print-certs "$WEAR" | grep -m1 "SHA-256" | awk '{print $NF}')
+          echo "::notice title=Signing key::phone ${PHONE_CERT:0:16} watch ${WEAR_CERT:0:16}"
+          [ "$PHONE_CERT" = "$WEAR_CERT" ] || { echo "::error::Phone and watch APKs are signed differently and cannot pair"; exit 1; }
       - name: Report APK details
         run: |
           APK=android/app/build/outputs/apk/debug/app-debug.apk
@@ -86,5 +99,13 @@ jobs:
         with:
           name: recomp-v3-android-beta-debug-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
+      - name: Upload installable Wear OS watch APK
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: recomp-wear-os-beta-debug-apk
+          path: android/wear/build/outputs/apk/debug/wear-debug.apk
           if-no-files-found: error
           retention-days: 14
