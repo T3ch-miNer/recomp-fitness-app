@@ -2330,7 +2330,9 @@ document.addEventListener('click',event=>{
 },true);
 
 // Horizontal page gestures, without hijacking vertical scroll, fields or active workouts.
-const swipeTabs=['home','workouts','nutrition','body'];
+const swipeTabs=['home','workouts','nutrition','body','you'];
+// A touch that starts inside anything that scrolls sideways (chip rows, carousels) belongs to that element.
+function insideHorizontalScroller(el){for(let n=el;n&&n!==document.body;n=n.parentElement){if(n.scrollWidth>n.clientWidth+2){const o=getComputedStyle(n).overflowX;if(o==='auto'||o==='scroll')return true;}}return false;}
 function canSwipePages(){return window.matchMedia('(max-width:760px)').matches &&
   !modal && !restSheet && !(state?.session && !state.session.minimized && tab==='workouts') && swipeTabs.includes(tab);
 }
@@ -2338,7 +2340,8 @@ document.addEventListener('touchstart',event=>{
  swipeGesture=null;
  if(!canSwipePages()||event.touches.length!==1)return;
  const target=event.target;
- if(target.closest('input,textarea,select,[contenteditable="true"],.tab-row,.photo-compare,.chart-bars,.video-embed,.modal-shade,.timer-sheet,.water-stepper,[role="slider"]'))return;
+ if(target.closest('input,textarea,select,[contenteditable="true"],.tab-row,.photo-compare,.chart-bars,.video-embed,.modal-shade,.timer-sheet,.water-stepper,[role="slider"],.part-chips,.mw-tabs,.rest-float'))return;
+ if(insideHorizontalScroller(target))return;
  const touch=event.touches[0];
  if(touch.clientX<22 || touch.clientX>window.innerWidth-22)return; // Android system back gestures
  swipeGesture={x:touch.clientX,y:touch.clientY,time:Date.now(),tab,tracking:false,frame:null};

@@ -63,3 +63,10 @@ test('app handles watch actions and native code is wired into the build',()=>{
  for(const f of ['MainActivity','WearState','RecompDataService','HeartRateMonitor','RecompTileService'])
   assert.ok(existsSync(new URL(`../android-wear/src/main/java/com/t3chminer/recomp/wear/${f}.kt`,import.meta.url)),f);
 });
+
+test('v3.17.1 page swipes reach You and leave sideways chip rows alone',()=>{
+ const app=readFileSync(new URL('../app.js',import.meta.url),'utf8');
+ assert.match(app,/const swipeTabs=\['home','workouts','nutrition','body','you'\]/);
+ assert.match(app,/\.part-chips,\.mw-tabs/);
+ assert.match(app,/if\(insideHorizontalScroller\(target\)\)return;/);
+});
