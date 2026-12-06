@@ -619,7 +619,7 @@ html[data-theme="light"] .rest-float{background:rgba(255,255,255,.6);border-colo
 .rest-float-btn{height:38px;min-width:44px;padding:0 13px;border-radius:999px;border:0;background:color-mix(in srgb,var(--text) 9%,transparent);color:var(--text);font:inherit;font-size:13px;font-weight:600;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform .12s ease,background .2s ease}
 .rest-float .rest-float-btn.is-skip{flex:none;height:38px;min-height:38px;min-width:58px;padding:0 15px;border-radius:999px;font-size:13px;font-weight:700;box-shadow:none;margin:0}
 .rest-float-btn:active,.rest-float-main:active{transform:scale(.95)}
-.workout-inner:has(.rest-float),.main:has(.rest-float){padding-bottom:calc(84px + env(safe-area-inset-bottom,0px))}
+html.has-rest-float .main{padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))}
 @keyframes rest-pill-in{from{opacity:0;transform:translate(-50%,18px) scale(.96)}to{opacity:1;transform:translate(-50%,0) scale(1)}}
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.rest-float{background:var(--panel)}}
 @media (prefers-reduced-motion:reduce){.rest-float{animation:none}}
