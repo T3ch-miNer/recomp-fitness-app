@@ -600,22 +600,27 @@ select.input{appearance:none;-webkit-appearance:none;padding-right:38px;
 .recomp-update-notice button:focus-visible{outline:3px solid var(--text);outline-offset:2px}
 @media(min-width:761px){.recomp-update-notice{bottom:26px}}
 
-/* v3.16 floating frosted-glass rest timer */
-.rest-float{position:fixed;z-index:60;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom,0px));width:min(440px,calc(100% - 24px));display:flex;align-items:center;gap:8px;padding:8px 8px 8px 10px;border-radius:24px;
- background:color-mix(in srgb,var(--panel) 55%,transparent);-webkit-backdrop-filter:blur(22px) saturate(160%);backdrop-filter:blur(22px) saturate(160%);
- border:1px solid color-mix(in srgb,var(--text) 14%,transparent);box-shadow:0 12px 40px rgba(0,0,0,.35),inset 0 1px 0 color-mix(in srgb,#fff 18%,transparent);animation:rest-float-in .35s cubic-bezier(.2,.9,.3,1.2)}
-.rest-float-main{flex:1;display:flex;align-items:center;gap:10px;min-width:0;background:none;border:0;padding:0;color:var(--text);font:inherit;text-align:left;cursor:pointer}
-.rest-float-ring{width:44px;height:44px;flex:none;transform:rotate(-90deg)}
-.rest-float-track{fill:none;stroke:color-mix(in srgb,var(--text) 14%,transparent);stroke-width:4}
-.rest-float-progress{fill:none;stroke:var(--accent);stroke-width:4;stroke-linecap:round;transition:stroke-dashoffset .25s linear}
-.rest-float-text{display:grid;line-height:1.1}
-.rest-float-text small{font-size:11px;color:var(--muted);letter-spacing:.02em}
-.rest-float-text strong{font-size:26px;font-weight:700;font-variant-numeric:tabular-nums;color:var(--text)}
-.rest-float-btn{flex:none;min-height:44px;padding:0 14px;border-radius:16px;border:1px solid color-mix(in srgb,var(--text) 12%,transparent);background:color-mix(in srgb,var(--text) 8%,transparent);color:var(--text);font:inherit;font-weight:600;font-size:14px;cursor:pointer}
-.rest-float-btn.is-skip{min-height:44px;border-radius:16px;padding:0 16px}
-.rest-float-btn:active,.rest-float-main:active{transform:scale(.97)}
-.session-active .main,.workout-active{padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))}
-@keyframes rest-float-in{from{opacity:0;transform:translate(-50%,24px)}to{opacity:1;transform:translate(-50%,0)}}
+/* v3.18 rest timer: compact floating glass pill */
+.rest-float{position:fixed;z-index:60;left:50%;bottom:calc(14px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);
+ display:flex;align-items:center;gap:14px;width:auto;max-width:calc(100% - 32px);padding:7px 7px 7px 9px;border-radius:999px;
+ background:rgba(22,20,38,.42);-webkit-backdrop-filter:blur(26px) saturate(180%);backdrop-filter:blur(26px) saturate(180%);
+ border:.5px solid rgba(255,255,255,.16);
+ box-shadow:0 1px 0 rgba(255,255,255,.12) inset,0 -1px 0 rgba(0,0,0,.25) inset,0 10px 28px -6px rgba(0,0,0,.55),0 2px 6px rgba(0,0,0,.25);
+ animation:rest-pill-in .42s cubic-bezier(.22,1,.36,1)}
+html[data-theme="light"] .rest-float{background:rgba(255,255,255,.6);border-color:rgba(20,20,40,.08);box-shadow:0 1px 0 rgba(255,255,255,.9) inset,0 10px 28px -8px rgba(20,20,60,.28),0 2px 6px rgba(20,20,60,.08)}
+.rest-float-main{display:flex;align-items:center;gap:10px;background:none;border:0;padding:0;color:var(--text);font:inherit;text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.rest-float-ring{width:36px;height:36px;flex:none;transform:rotate(-90deg)}
+.rest-float-track{fill:none;stroke:color-mix(in srgb,var(--text) 12%,transparent);stroke-width:3}
+.rest-float-progress{fill:none;stroke:var(--accent);stroke-width:3;stroke-linecap:round;transition:stroke-dashoffset .3s linear}
+.rest-float-text{display:flex;align-items:baseline;gap:8px;line-height:1}
+.rest-float-text small{font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.rest-float-text strong{font-size:20px;font-weight:600;letter-spacing:-.01em;font-variant-numeric:tabular-nums;color:var(--text);min-width:3.2ch}
+.rest-float-actions{display:flex;align-items:center;gap:6px}
+.rest-float-btn{height:38px;min-width:44px;padding:0 13px;border-radius:999px;border:0;background:color-mix(in srgb,var(--text) 9%,transparent);color:var(--text);font:inherit;font-size:13px;font-weight:600;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform .12s ease,background .2s ease}
+.rest-float .rest-float-btn.is-skip{flex:none;height:38px;min-height:38px;min-width:58px;padding:0 15px;border-radius:999px;font-size:13px;font-weight:700;box-shadow:none;margin:0}
+.rest-float-btn:active,.rest-float-main:active{transform:scale(.95)}
+.workout-inner:has(.rest-float),.main:has(.rest-float){padding-bottom:calc(84px + env(safe-area-inset-bottom,0px))}
+@keyframes rest-pill-in{from{opacity:0;transform:translate(-50%,18px) scale(.96)}to{opacity:1;transform:translate(-50%,0) scale(1)}}
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.rest-float{background:var(--panel)}}
 @media (prefers-reduced-motion:reduce){.rest-float{animation:none}}
 .wear-hr{margin-left:8px;color:#ff5a7a;font-weight:700;font-variant-numeric:tabular-nums}
