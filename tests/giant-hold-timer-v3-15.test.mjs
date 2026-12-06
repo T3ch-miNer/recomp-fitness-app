@@ -27,7 +27,9 @@ test('v3.15 rounds show their rest countdown and the last set finishes the worko
  const app=readFileSync(new URL('../app.js',import.meta.url),'utf8');
  const view=readFileSync(new URL('../giant-set-view.js',import.meta.url),'utf8');
  assert.match(app,/function floatingRest\(s\)/);
- assert.match(app,/s\.rest&&!restSheet\?floatingRest\(s\)/);
+ assert.match(app,/function syncRestFloat\(workoutOnScreen\)/);
+ assert.match(app,/syncRestFloat\(active\);/);
+ assert.match(app,/document\.body\.appendChild\(root\)/);
  assert.match(app,/finishWorkout\(\{confirmed:true,auto:true\}\)/);
  assert.match(app,/saved automatically/);
 });
