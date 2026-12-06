@@ -23,7 +23,7 @@ shutil.copy2(root/'android-src'/'PermissionsRationaleActivity.java',main/'Permis
 shutil.copy2(root/'android-src'/'RecompClerkApplication.kt',main/'RecompClerkApplication.kt')
 native=base/'java'/'com'/'recomp'/'health'
 native.mkdir(parents=True,exist_ok=True)
-for f in ('RecompHealthPlugin.kt','RecompWellbeingPlugin.kt','RecompAuthPlugin.kt','RecompWearPlugin.kt'):
+for f in ('RecompHealthPlugin.kt','RecompWellbeingPlugin.kt','RecompAuthPlugin.kt','RecompWearPlugin.kt','RecompWidget.kt'):
     shutil.copy2(root/'android-health-connect'/f,native/f)
 
 # Kotlin 2.3 + Capacitor v8 Android Gradle 8.13/Gradle 8.14.3.
@@ -126,6 +126,13 @@ activities='''
                 <category android:name="android.intent.category.HEALTH_PERMISSIONS" />
             </intent-filter>
         </activity-alias>
+        <!-- v3.19 "Recomp today" home-screen widget. -->
+        <receiver android:name="com.recomp.health.RecompTodayWidget" android:exported="false" android:label="Recomp today">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/recomp_widget_today_info" />
+        </receiver>
 '''
 if '</application>' not in xml:
     raise SystemExit('Application closing tag missing')
@@ -136,6 +143,13 @@ if '</application>' not in xml:
 # A shared filter makes Android offer both Recomp and Recomp Beta in its chooser.
 xml=xml.replace('</application>',activities+'    </application>',1)
 manifest.write_text(xml)
+
+# v3.19 home-screen widget layout and resources.
+for sub_dir in ('layout','xml','drawable'):
+    src_dir=root/'android-widget'/'res'/sub_dir
+    dst_dir=base/'res'/sub_dir
+    dst_dir.mkdir(parents=True,exist_ok=True)
+    for f in src_dir.iterdir():shutil.copyfile(f,dst_dir/f.name)
 
 # Status-bar icon for reminders: a white pulse line, drawn as a vector.
 drawable=base/'res'/'drawable'

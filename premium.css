@@ -624,3 +624,16 @@ html.has-rest-float .main{padding-bottom:calc(96px + env(safe-area-inset-bottom,
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.rest-float{background:var(--panel)}}
 @media (prefers-reduced-motion:reduce){.rest-float{animation:none}}
 .wear-hr{margin-left:8px;color:#ff5a7a;font-weight:700;font-variant-numeric:tabular-nums}
+
+/* v3.19 equipment profiles */
+.place-card{display:grid;gap:12px}
+.place-card.is-active{border-color:color-mix(in srgb,var(--accent) 55%,transparent)}
+.place-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.place-badge{font-size:12px;font-weight:700;color:var(--accent);background:color-mix(in srgb,var(--accent) 14%,transparent);padding:4px 10px;border-radius:999px}
+.kit-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.kit-chip{display:flex;align-items:center;gap:8px;padding:10px 12px;border-radius:14px;border:1px solid var(--line);background:color-mix(in srgb,var(--text) 3%,transparent);font-size:14px;cursor:pointer}
+.kit-chip input{accent-color:var(--accent);width:18px;height:18px}
+.kit-chip:has(input:checked){border-color:color-mix(in srgb,var(--accent) 50%,transparent);background:color-mix(in srgb,var(--accent) 10%,transparent)}
+.kit-note{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:.25rem 0 .6rem;padding:10px 12px;border-radius:14px;font-size:13px;line-height:1.35;color:var(--text);background:color-mix(in srgb,#f5a524 14%,transparent);border:1px solid color-mix(in srgb,#f5a524 40%,transparent)}
+.kit-note .btn{flex:none;min-height:36px;padding:0 14px}
+.credits-line a{color:var(--accent)}

@@ -5,6 +5,8 @@ import {CACHE,APP_SCRIPT} from './release.mjs';
 import {reminderSummary,renderReminderSettings} from '../reminders.js';
 import {backupAge} from '../backup.js';
 import {normalisePalette,paletteById,paletteSettingsHtml} from '../palettes.js';
+import {KIT,defaultPlaces,activeKit,missingKit} from '../equipment.js';
+import {ART_CREDIT} from '../exercise-art.js';
 
 const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
 const app=read('app.js'),css=read('settings-layout.css'),htmlPage=read('index.html'),sw=read('sw.js');
@@ -15,6 +17,7 @@ const getView=new Function(
  'isClerkDevelopmentMode','getClerkKey','escapeHtml','themeChoice',
  'nativeHealthAvailable','localStorage','dateDisplay','goalDraft','settingsCloudOpen','onlineStatus','onlineCatalog','onlineError','onlineBusy','clerkSignInError','clerkSignInBusy',
  'reminderSummary','renderReminderSettings','nativeRemindersAvailable','exactAlarm','num','backupAge','nativeFileSharing','paletteById','paletteSettingsHtml','paletteChoice',
+ 'KIT','defaultPlaces','activeKit','missingKit','ART_CREDIT','exercisePicture',
  app.slice(begin,end)+'\nreturn {settingsView,setPage:p=>{settingsPage=p;},pages:SETTINGS_PAGES};'
 );
 function build({signedIn=true,draft=null,advanced=false}={}){
@@ -27,7 +30,8 @@ function build({signedIn=true,draft=null,advanced=false}={}){
  ()=>true,()=>false,()=>true,
  s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),
  ()=>'system',()=>false,{getItem:()=>null},()=>'',draft,advanced,'Connected',{foods:[],workouts:[],exercises:[]},'',false,'',false,
- reminderSummary,renderReminderSettings,()=>false,'granted',x=>Math.round(Number(x)||0).toLocaleString('en-GB'),backupAge,()=>false,paletteById,paletteSettingsHtml,()=>normalisePalette(undefined)
+ reminderSummary,renderReminderSettings,()=>false,'granted',x=>Math.round(Number(x)||0).toLocaleString('en-GB'),backupAge,()=>false,paletteById,paletteSettingsHtml,()=>normalisePalette(undefined),
+ KIT,defaultPlaces,activeKit,missingKit,ART_CREDIT,()=>''
  );
  return client;
 }

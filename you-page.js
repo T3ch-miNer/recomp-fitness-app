@@ -127,6 +127,8 @@ export function renderYouPage({date,dailyTasksDone=0,dailyTasksTotal=0,calendarH
  ${insightsHtml.insight?`<section class="you-insight" aria-label="Weekly insight"><span class="you-insight-mark" aria-hidden="true">✦</span><p>${esc(insightsHtml.insight)}</p></section>`:''}
  ${insightsHtml.checkin||''}
  ${insightsHtml.mood||''}
+ ${insightsHtml.recap||''}
+ ${insightsHtml.heatmap||''}
  ${insightsHtml.training||''}
  ${phone}
  ${native?`<div class="you-actions you-usage-actions"><button class="btn" data-action="you-usage-settings">Usage Access settings</button><button class="btn primary" data-action="you-refresh-device">Refresh usage</button>${device?'<button class="btn ghost" data-action="you-clear-device" data-hold="1500">Hold to clear usage history</button>':''}</div>`:''}

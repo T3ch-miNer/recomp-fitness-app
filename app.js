@@ -4,6 +4,10 @@ import {FTS_WORKOUTS_5_TO_15,mergeFtsWorkoutExpansion} from './fts-workouts-5-15
 import {FTS_WORKOUTS_16_TO_41,mergeFtsFinalWorkouts,mergeFtsReviewedWorkouts} from './fts-workouts-16-41.js';
 import {renderExerciseDemonstration} from './exercise-demonstration.js';
 import {exercisePicture} from './exercise-picture.js';
+import {hydrateExerciseArt,ART_CREDIT} from './exercise-art.js';
+import {renderHeatmap,monthRecap,renderMonthRecap,drawRecapCard,monthKey as recapKey,shiftMonthKey} from './training-insights.js';
+import {importWorkouts} from './workout-import.js';
+import {KIT,defaultPlaces,activeKit,missingKit,kitAlternatives} from './equipment.js';
 import {createWearSync,buildWearState,addHeartRate,heartRateSummary,liveHeartRate} from './wear-bridge.js';
 import {createWorkoutBackGuard} from './workout-back.js';
 import {createPageHistory} from './page-history.js';
@@ -857,20 +861,39 @@ function nextWeightCard(e,i){
  return `<div class="next-weight ${s.kind}"><div><b>${escapeHtml(s.text)}</b><span>${escapeHtml(s.why)}</span></div>${action}</div>`;
 }
 function musclePageView(s){return `<div class="muscle-page"><button type="button" class="btn history-back" data-action="close-muscle-focus">← Back to workout</button><div class="top"><div class="workout-title-block"><div class="eyebrow">TODAY'S WORKOUT</div><h1 class="page-title">${escapeHtml(s.name)}</h1></div></div>${renderMuscleFocus(s.exercises)}</div>`;}
-function activeWorkoutView(){const s=state.session;if(!s) return workoutView();if(musclePage)return musclePageView(s);const giantGroups=getGiantGroups(s),roundMode=giantGroups.length>0&&s.giantView!=='detailed';const total=s.exercises.reduce((acc,e)=>acc+e.sets.length,0),completed=s.exercises.reduce((acc,e)=>acc+e.sets.filter(x=>x.done).length,0);return `<header class="workout-scroll-header" aria-label="Workout controls"><button class="btn workout-header-action" data-action="minimise-workout">${svg("minimise","tiny-icon")} Minimise</button><div class="workout-sticky-status"><span class="pill workout-header-saved"><span class="status-dot" aria-hidden="true"></span> Session saved</span><span class="workout-header-progress" aria-hidden="true"><span class="elapsed">${elapsed(s.startedAt)}</span><span class="workout-progress-divider">·</span><span>${completed}/${total}</span><small>sets</small>${liveHeartRate(s)?`<span class="wear-hr" aria-label="Heart rate from your watch">♥ ${liveHeartRate(s)}</span>`:''}</span></div><button class="btn danger workout-header-action" data-action="discard-workout">Discard</button></header><div class="top"><div class="workout-title-block"><div class="eyebrow">${escapeHtml(workoutNameParts(s.name)[1]||'FOCUSED WORKOUT').toUpperCase()}</div><h1 class="page-title">${escapeHtml(workoutNameParts(s.name)[0])}</h1><div class="subhead workout-start-progress">${svg("timer","tiny-icon")} <span class="elapsed">${elapsed(s.startedAt)}</span> &nbsp; · &nbsp; ${completed}/${total} sets complete</div></div><div class="metric-icon">${svg("dumbbell")}</div></div><div class="workout-progress" style="margin:0 0 17px">${progress(completed,total)}</div>${warmupView(s)}${giantGroups.length?`<div class="giant-view-toggle" role="group" aria-label="Workout view"><button class="btn ${roundMode?'primary':''}" data-action="giant-view" data-mode="rounds" aria-pressed="${roundMode}">Giant set rounds</button><button class="btn ${!roundMode?'primary':''}" data-action="giant-view" data-mode="detailed" aria-pressed="${!roundMode}">Detailed View</button></div>`:''}${s.instructions?`<details class="giant-coach-notes"><summary>${String(s.templateId||'').startsWith('fts-')?'Coach notes from FTS':'Coach notes'} · Tap to expand</summary><p>${escapeHtml(s.instructions)}</p></details>`:''}${!roundMode?renderMuscleFocusLink(s.exercises):''}${roundMode?renderGiantSetView(s,{picture:exercisePicture}):''}${!roundMode?s.exercises.map((e,i)=>{const open=exerciseOpen===i;const done=e.sets.every(x=>x.done);return `<div class="workout-card ${done?'completed':''} ${open?'is-open':''}" data-ex-card="${i}"><button class="workout-head" data-action="expand-exercise" data-index="${i}"><span class="workout-num">${done?svg('check'):i+1}</span><span style="flex:1"><b>${escapeHtml(e.name)}</b><span class="small muted" style="display:block">${e.targetLabel?escapeHtml(e.targetLabel)+" · ":""}${e.sets.filter(x=>x.done).length}/${e.sets.length} complete${e.ref?" · "+escapeHtml(e.ref):""}</span>${lastTimeLine(e)}</span>${svg('chevron','sm-icon')}</button>${open?`<div class="workout-inner"><div class="divider" style="margin-top:0"></div>${nextWeightCard(e,i)}<div class="set-grid set-head"><span>Set</span><span>kg</span><span>${e.unit==='seconds'?'Sec':e.unit==='minutes'?'Min':'Reps'}</span><span>Done</span></div>${e.sets.map((set,j)=>`<div class="set-grid"><b style="text-align:center">${j+1}</b><input class="input set-input" aria-label="Weight for set ${j+1}" data-setfield="kg" data-ex="${i}" data-set="${j}" type="number" inputmode="decimal" min="0" step="0.5" value="${n(set.kg)>0?escapeHtml(set.kg):''}" placeholder="—"/><input class="input set-input" aria-label="${e.unit==='seconds'?'Seconds':e.unit==='minutes'?'Minutes':'Repetitions'} for set ${j+1}" data-setfield="reps" data-ex="${i}" data-set="${j}" type="number" inputmode="numeric" min="0" step="1" value="${n(set.reps)>0?escapeHtml(set.reps):''}"/><button class="set-done ${set.done?'done':''}" data-action="tick-set" data-ex="${i}" data-set="${j}" aria-label="${set.done?'Unmark':'Complete'} set ${j+1}">${svg('check','sm-icon')}</button></div>`).join('')}<div class="workout-footer"><span class="small muted">Rest ${clock(e.restSeconds)}</span><span class="row"><button class="btn ghost" data-action="rest-setting" data-index="${i}">${svg('timer','tiny-icon')} Edit</button><button class="btn ghost" data-action="add-set" data-index="${i}">${svg('plus','tiny-icon')} Set</button></span></div>${exercisePicture(e.name,i)}<div class="exercise-actions compact"><button class="btn" data-action="exercise-video" data-index="${i}">${svg('play','tiny-icon')} Demo</button><button class="btn" data-action="swap-exercise" data-index="${i}">${svg('swap','tiny-icon')} Swap</button><button class="btn" data-action="exercise-notes" data-index="${i}">${svg('edit','tiny-icon')} Notes</button><button class="btn danger icon-only" data-action="remove-session-exercise" data-index="${i}" aria-label="Remove ${escapeHtml(e.name)} from this workout" title="Remove">${svg('trash','tiny-icon')}</button></div>${e.notes?`<p class="hint">Note: ${escapeHtml(e.notes)}</p>`:''}</div>`:''}</div>`}).join(''):''}<button class="btn block add-current-exercise" data-action="add-session-exercise">${svg('plus','tiny-icon')} Add exercise to this workout</button><div class="card"><div class="row space"><div><b>Done and dusted?</b><div class="small muted">Every completed set goes on the board.</div></div><button class="btn primary" data-action="finish-workout">Finish workout</button></div></div>`;}
+function activeWorkoutView(){const s=state.session;if(!s) return workoutView();if(musclePage)return musclePageView(s);const giantGroups=getGiantGroups(s),roundMode=giantGroups.length>0&&s.giantView!=='detailed';const total=s.exercises.reduce((acc,e)=>acc+e.sets.length,0),completed=s.exercises.reduce((acc,e)=>acc+e.sets.filter(x=>x.done).length,0);return `<header class="workout-scroll-header" aria-label="Workout controls"><button class="btn workout-header-action" data-action="minimise-workout">${svg("minimise","tiny-icon")} Minimise</button><div class="workout-sticky-status"><span class="pill workout-header-saved"><span class="status-dot" aria-hidden="true"></span> Session saved</span><span class="workout-header-progress" aria-hidden="true"><span class="elapsed">${elapsed(s.startedAt)}</span><span class="workout-progress-divider">·</span><span>${completed}/${total}</span><small>sets</small>${liveHeartRate(s)?`<span class="wear-hr" aria-label="Heart rate from your watch">♥ ${liveHeartRate(s)}</span>`:''}</span></div><button class="btn danger workout-header-action" data-action="discard-workout">Discard</button></header><div class="top"><div class="workout-title-block"><div class="eyebrow">${escapeHtml(workoutNameParts(s.name)[1]||'FOCUSED WORKOUT').toUpperCase()}</div><h1 class="page-title">${escapeHtml(workoutNameParts(s.name)[0])}</h1><div class="subhead workout-start-progress">${svg("timer","tiny-icon")} <span class="elapsed">${elapsed(s.startedAt)}</span> &nbsp; · &nbsp; ${completed}/${total} sets complete</div></div><div class="metric-icon">${svg("dumbbell")}</div></div><div class="workout-progress" style="margin:0 0 17px">${progress(completed,total)}</div>${warmupView(s)}${giantGroups.length?`<div class="giant-view-toggle" role="group" aria-label="Workout view"><button class="btn ${roundMode?'primary':''}" data-action="giant-view" data-mode="rounds" aria-pressed="${roundMode}">Giant set rounds</button><button class="btn ${!roundMode?'primary':''}" data-action="giant-view" data-mode="detailed" aria-pressed="${!roundMode}">Detailed View</button></div>`:''}${s.instructions?`<details class="giant-coach-notes"><summary>${String(s.templateId||'').startsWith('fts-')?'Coach notes from FTS':'Coach notes'} · Tap to expand</summary><p>${escapeHtml(s.instructions)}</p></details>`:''}${!roundMode?renderMuscleFocusLink(s.exercises):''}${roundMode?renderGiantSetView(s,{picture:cardPicture}):''}${!roundMode?s.exercises.map((e,i)=>{const open=exerciseOpen===i;const done=e.sets.every(x=>x.done);return `<div class="workout-card ${done?'completed':''} ${open?'is-open':''}" data-ex-card="${i}"><button class="workout-head" data-action="expand-exercise" data-index="${i}"><span class="workout-num">${done?svg('check'):i+1}</span><span style="flex:1"><b>${escapeHtml(e.name)}</b><span class="small muted" style="display:block">${e.targetLabel?escapeHtml(e.targetLabel)+" · ":""}${e.sets.filter(x=>x.done).length}/${e.sets.length} complete${e.ref?" · "+escapeHtml(e.ref):""}</span>${lastTimeLine(e)}</span>${svg('chevron','sm-icon')}</button>${open?`<div class="workout-inner"><div class="divider" style="margin-top:0"></div>${nextWeightCard(e,i)}<div class="set-grid set-head"><span>Set</span><span>kg</span><span>${e.unit==='seconds'?'Sec':e.unit==='minutes'?'Min':'Reps'}</span><span>Done</span></div>${e.sets.map((set,j)=>`<div class="set-grid"><b style="text-align:center">${j+1}</b><input class="input set-input" aria-label="Weight for set ${j+1}" data-setfield="kg" data-ex="${i}" data-set="${j}" type="number" inputmode="decimal" min="0" step="0.5" value="${n(set.kg)>0?escapeHtml(set.kg):''}" placeholder="—"/><input class="input set-input" aria-label="${e.unit==='seconds'?'Seconds':e.unit==='minutes'?'Minutes':'Repetitions'} for set ${j+1}" data-setfield="reps" data-ex="${i}" data-set="${j}" type="number" inputmode="numeric" min="0" step="1" value="${n(set.reps)>0?escapeHtml(set.reps):''}"/><button class="set-done ${set.done?'done':''}" data-action="tick-set" data-ex="${i}" data-set="${j}" aria-label="${set.done?'Unmark':'Complete'} set ${j+1}">${svg('check','sm-icon')}</button></div>`).join('')}<div class="workout-footer"><span class="small muted">Rest ${clock(e.restSeconds)}</span><span class="row"><button class="btn ghost" data-action="rest-setting" data-index="${i}">${svg('timer','tiny-icon')} Edit</button><button class="btn ghost" data-action="add-set" data-index="${i}">${svg('plus','tiny-icon')} Set</button></span></div>${cardPicture(e.name,i)}<div class="exercise-actions compact"><button class="btn" data-action="exercise-video" data-index="${i}">${svg('play','tiny-icon')} Demo</button><button class="btn" data-action="swap-exercise" data-index="${i}">${svg('swap','tiny-icon')} Swap</button><button class="btn" data-action="exercise-notes" data-index="${i}">${svg('edit','tiny-icon')} Notes</button><button class="btn danger icon-only" data-action="remove-session-exercise" data-index="${i}" aria-label="Remove ${escapeHtml(e.name)} from this workout" title="Remove">${svg('trash','tiny-icon')}</button></div>${e.notes?`<p class="hint">Note: ${escapeHtml(e.notes)}</p>`:''}</div>`:''}</div>`}).join(''):''}<button class="btn block add-current-exercise" data-action="add-session-exercise">${svg('plus','tiny-icon')} Add exercise to this workout</button><div class="card"><div class="row space"><div><b>Done and dusted?</b><div class="small muted">Every completed set goes on the board.</div></div><button class="btn primary" data-action="finish-workout">Finish workout</button></div></div>`;}
 function settingsSectionHeading(icon,title,description){
  return `<header class="settings-section-head"><span class="settings-section-icon" aria-hidden="true">${svg(icon,'tiny-icon')}</span><span class="settings-section-text"><h2>${title}</h2><p>${description}</p></span></header>`;
 }
 // Settings opens as a short menu. Each row shows a live summary and opens its own page.
+// v3.19 equipment profiles: places you train and the kit at each.
+function ensurePlaces(){if(!Array.isArray(state.places)||!state.places.length){const d=defaultPlaces(state.fitnessProfile?.equipment||'gym');state.places=d.places;state.activePlace=d.active;}if(!state.places.some(p=>p.id===state.activePlace))state.activePlace=state.places[0].id;return state.places;}
+function currentKit(){ensurePlaces();return activeKit(state);}
+function currentPlace(){ensurePlaces();return state.places.find(p=>p.id===state.activePlace);}
+function kitNote(name,index){
+ const missing=missingKit(name,currentKit());if(!missing.length)return '';
+ return `<div class="kit-note" role="note"><span>Needs ${escapeHtml(missing.join(' and ').toLowerCase())}, which ${escapeHtml(currentPlace()?.name||'this place')} doesn't have.</span><button type="button" class="btn ghost" data-action="swap-exercise" data-index="${index}">Swap</button></div>`;
+}
+const cardPicture=(name,index)=>kitNote(name,index)+exercisePicture(name,index);
+function equipmentPageHtml(){
+ const places=ensurePlaces();
+ return `<section id="settings-equipment" class="settings-section settings-page-body"><p class="small muted">Tell Recomp what kit each place has. Swaps then only suggest exercises that fit, and exercises that need missing kit get flagged during a workout.</p>
+ ${places.map(p=>`<div class="card place-card ${p.id===state.activePlace?'is-active':''}"><div class="place-head"><b>${escapeHtml(p.name)}</b>${p.id===state.activePlace?'<span class="place-badge">Training here</span>':`<button type="button" class="btn ghost" data-action="set-place" data-place="${escapeHtml(p.id)}">Train here</button>`}</div>
+  <div class="kit-grid">${KIT.map(([k,label])=>`<label class="kit-chip"><input type="checkbox" data-kit-place="${escapeHtml(p.id)}" data-kit="${k}" ${p.kit.includes(k)?'checked':''}/><span>${escapeHtml(label)}</span></label>`).join('')}</div>
+  ${places.length>1?`<button type="button" class="btn ghost small-btn" data-action="delete-place" data-place="${escapeHtml(p.id)}">Remove ${escapeHtml(p.name)}</button>`:''}</div>`).join('')}
+ <form id="place-add-form" class="you-add-form"><input class="input" name="place" maxlength="30" placeholder="Add a place, such as Hotel gym" required aria-label="New place name"/><button type="submit" class="btn primary">Add</button></form></section>`;
+}
 const SETTINGS_PAGES=Object.freeze([
  {id:'account',icon:'user',title:'Account',desc:'Sign-in and how you train.'},
  {id:'targets',icon:'chart',title:'Daily targets',desc:'Your nutrition and activity goals.'},
  {id:'reminders',icon:'bell',title:'Reminders',desc:'Water, meal logging and workout alarms.'},
  {id:'routine',icon:'dumbbell',title:'Activity & routine',desc:'Daily tasks, steps and Health Connect.'},
  {id:'appearance',icon:'sun',title:'Look & feel',desc:'Theme, sounds and vibration.'},
- {id:'data',icon:'cloud',title:'Data & backup',desc:'Backups, cloud sync and the online catalogue.'}
+ {id:'equipment',icon:'dumbbell',title:'Equipment',desc:'Where you train and the kit you have.'},
+ {id:'data',icon:'cloud',title:'Data & backup',desc:'Backups, imports, cloud sync and credits.'}
 ]);
 let settingsPage=null;
+let recapMonth=null;
 function hasPersonalData(){return state.workoutHistory.length+state.food.length+state.weights.length+state.photos.length>0;}
 function backupStatusHtml(){
  const age=backupAge(state.lastExportAt);
@@ -890,6 +913,7 @@ function settingsSummary(id,{clerkUser,ses}){
 function settingsView(){
  const cfg=cloud.getConfig(),ses=cloud.getSession(),clerkUser=getClerkAccount(),clerkReady=isClerkLoginAvailable(),clerkDev=isClerkDevelopmentMode();
  const pages={
+  equipment:equipmentPageHtml(),
   account:`<section id="settings-account" class="settings-section settings-page-body">
 <div class="card fitness-mode-settings"><b>Training experience</b><p class="small muted">${state.fitnessMode==='basic'?(state.basicProgramme?'Basic: '+state.basicProgramme.title+' · '+state.basicProgramme.days+' days/week':'Basic: Full Body A & B · set up your programme'):'Advanced: your own programme and nutrition targets'}</p><div class="row wrap"><button type="button" class="btn" data-action="switch-fitness-mode">Switch mode</button>${state.fitnessMode==='advanced'?'<button type="button" class="btn" data-action="fitness-profile">Edit my profile</button>':'<button type="button" class="btn" data-action="basic-profile">'+(state.basicProfile?'Edit Basic profile &amp; plan':'Set up Basic programme')+'</button>'}<button type="button" class="btn" data-action="personal-plan-upload">Import AI plan</button></div><p class="small muted">Made a plan with your AI coach? Import its recomp-plan.json file here any time to set up your workouts and targets.</p></div>
 <div class="card settings-account-card">${clerkDev?'<div class="auth-dev-notice" role="note"><b>Development mode · test sign-in</b><span>Clerk Google login is for testing, not production. Signing in does not back up or transfer your Recomp data. You can always stay a guest.</span></div>':''}<div class="row space"><b>${clerkUser?'Signed in as '+escapeHtml(clerkUser.name||clerkUser.email||'Google account'):'Guest mode'}</b><span class="pill">${clerkUser?(clerkDev?'Development account':'Signed in'):clerkReady?(clerkDev?'Development mode':'Clerk ready'):'Guest access'}</span></div>${clerkUser?.email?`<p class="small muted">${escapeHtml(clerkUser.email)}</p>`:''}<p class="small muted">Google sign-in through Clerk is optional and separate from cloud backup. All your saved workouts and meals remain on this device unless you explicitly choose a backup.</p><div class="row wrap">${clerkUser?'<button class="btn" data-action="clerk-signout">Sign out</button>':clerkReady?'<button class="btn primary" type="button" data-action="clerk-login" '+(clerkSignInBusy?'disabled aria-busy="true"':'')+'>'+(clerkSignInBusy?'Signing in…':'Continue with Google')+'</button>':'<span class="pill">Google login coming later</span>'}${!getClerkKey()?'<button class="btn" data-action="clerk-setup">Set up Clerk</button>':''}</div>${!clerkReady?'<p class="hint">Google sign-in is unavailable on this GitHub Pages release until a production Clerk domain is ready. All tracking works without an account.</p>':''}${clerkSignInError?'<p class="hint" role="alert" data-clerk-login-error>'+escapeHtml(clerkSignInError)+'</p>':''}</div>
@@ -917,7 +941,7 @@ ${state.fitnessMode==='advanced'?personalPromptControls():''}
  ${onlineError?`<p class="hint" role="status">${escapeHtml(onlineError)}</p>`:''}
  <button type="button" class="btn" data-action="online-catalogue-refresh" ${onlineBusy?'disabled':''}>Check for catalogue updates</button>
  </div>
-<div class="card stack settings-data-card"><p class="small muted" style="margin:0">Your personal records are saved locally in IndexedDB. Cloud sync is opt-in and uses your project. Progress photos are not sent to AI services.</p>${backupStatusHtml()}<button class="btn primary block" data-action="export-backup">${svg('download','tiny-icon')} Back up everything (with photos)</button><button class="btn block" data-action="export-csv">${svg('chart','tiny-icon')} Export spreadsheets (CSV)</button><button class="btn block" data-action="import-backup">${svg('refresh','tiny-icon')} Restore from a backup file</button><input type="file" id="import-file" accept=".json,application/json" hidden/><div class="local-reset-control"><b>Delete data from this device</b><p class="small muted">Delete completed workouts, food logs, measurements, photos, custom plans and other personal settings saved here. Built-in workout plans will still appear. Cloud backups are separate.</p><button class="btn danger block" type="button" data-action="reset-all-local-data" data-hold="3000">${svg('trash','tiny-icon')} Hold 3 s to delete all local data</button></div><p class="hint">Keep the exported file private. It contains sensitive fitness details and photographs if you've added them.</p></div>
+<div class="card stack settings-data-card"><p class="small muted credits-line" style="margin:0">${escapeHtml(ART_CREDIT)} <a href="https://github.com/bryllim/workout-guide" target="_blank" rel="noopener">Workout Guide</a> · <a href="https://github.com/everkinetic/data" target="_blank" rel="noopener">Everkinetic</a> · <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0</a></p><p class="small muted" style="margin:0">Your personal records are saved locally in IndexedDB. Cloud sync is opt-in and uses your project. Progress photos are not sent to AI services.</p>${backupStatusHtml()}<button class="btn primary block" data-action="export-backup">${svg('download','tiny-icon')} Back up everything (with photos)</button><button class="btn block" data-action="export-csv">${svg('chart','tiny-icon')} Export spreadsheets (CSV)</button><button class="btn block" data-action="import-workouts">${svg('upload','tiny-icon')} Import from Hevy or Strong (CSV)</button><input type="file" id="import-workouts-file" accept=".csv,text/csv,text/comma-separated-values" hidden/><button class="btn block" data-action="import-backup">${svg('refresh','tiny-icon')} Restore from a backup file</button><input type="file" id="import-file" accept=".json,application/json" hidden/><div class="local-reset-control"><b>Delete data from this device</b><p class="small muted">Delete completed workouts, food logs, measurements, photos, custom plans and other personal settings saved here. Built-in workout plans will still appear. Cloud backups are separate.</p><button class="btn danger block" type="button" data-action="reset-all-local-data" data-hold="3000">${svg('trash','tiny-icon')} Hold 3 s to delete all local data</button></div><p class="hint">Keep the exported file private. It contains sensitive fitness details and photographs if you've added them.</p></div>
 <details class="settings-advanced" id="settings-cloud-details" ${settingsCloudOpen?'open':''}>
  <summary class="settings-advanced-summary">
  <span class="settings-advanced-summary-icon" aria-hidden="true">${svg('cloud','tiny-icon')}</span>
@@ -1134,7 +1158,7 @@ if(modal.type==='photo')return modalShell('Add progress photo',`${modalField('da
 if(modal.type==='activity'){let a=activityToday();return modalShell('Manual activity entry',`${modalField('steps','Steps today',a.steps,'number','min="0" required')}${modalField('activeCalories','Calories burnt during activity (kcal)',a.activeCalories,'number','min="0" required')}${modalField('date','Date',today(),'date','required')}<p class="hint">Samsung Health/Health Connect automatic import is planned for a native Android development phase.</p>`,'form-activity','Update activity');}
 if(modal.type==='task')return modalShell('Add a daily task',`${modalField('name','Task description','','text','maxlength="100" required')}`,'form-task','Add task');
 if(modal.type==='rest-setting'){let e=state.session.exercises[modal.index];return modalShell('Exercise rest time',`${modalField('seconds','Rest duration (seconds)',e.restSeconds,'number','min="0" max="1800" step="15" required')}`,'form-rest-setting','Save duration');}
-if(modal.type==='swap'){let e=state.session.exercises[modal.index];return modalShell('Swap exercise',`<p class="muted small">Replacing <b>${escapeHtml(e.name)}</b>. Your completed sets and their values will stay in the session, but progression history is separate for each exercise.</p><div class="field"><label class="label">Suggested alternatives</label><select class="input" name="exercise">${[...e.alts,e.name].map(x=>`<option>${escapeHtml(x)}</option>`).join('')}</select></div>${modalField('custom','Or enter another exercise name','')}`,'form-swap','Replace exercise');}
+if(modal.type==='swap'){let e=state.session.exercises[modal.index];return modalShell('Swap exercise',`<p class="muted small">Replacing <b>${escapeHtml(e.name)}</b>. Your completed sets and their values will stay in the session, but progression history is separate for each exercise.</p><div class="field"><label class="label">${escapeHtml(currentPlace()?.name||'Your kit')}: alternatives that fit</label><select class="input" name="exercise">${[...kitAlternatives(e.name,{alts:e.alts||[],kit:currentKit()}),e.name].map(x=>`<option>${escapeHtml(x)}</option>`).join('')}</select></div>${modalField('custom','Or enter another exercise name','')}`,'form-swap','Replace exercise');}
 if(modal.type==='notes'){let e=state.session.exercises[modal.index];return modalShell('Exercise notes',`<div class="field"><label class="label">Form cues or reminders</label><textarea class="input" name="notes" rows="5" maxlength="500">${escapeHtml(e.notes||'')}</textarea></div>`,'form-notes','Save note');}
 if(modal.type==='video'){
  const item=modal.templateId?templateById(modal.templateId)?.items?.[modal.index]:null;
@@ -1256,7 +1280,9 @@ function youView(){const tasks=todaysTasks(),now=today(),you=getYouData();
   mood:moodCard(moodSeries(state.dayNotes,now)),
   checkin:renderCheckin(checkinData(),{goal:userGoal()}),
   training:trainingCard(workoutWeeks(state.workoutHistory,now),{streak:weekStreak(state.workoutHistory,now),target}),
-  phone:opts=>phoneCard(screenWeek(you.device,now),opts)
+  phone:opts=>phoneCard(screenWeek(you.device,now),opts),
+  heatmap:renderHeatmap(state.workoutHistory,now),
+  recap:renderMonthRecap(monthRecap(state.workoutHistory,recapMonth||recapKey(now)),{canGoForward:(recapMonth||recapKey(now))<recapKey(now)})
  };
  return renderYouPage({insightsHtml,headerHtml:heading('You.','Small daily wins, without the pressure.'),date:today(),activity:activityToday(),stepGoal:state.goals.steps,dailyTasksTotal:tasks.length,dailyTasksDone:tasks.filter(checkboxDone).length,calendarHtml:youCalendarHtml()});}
 function youRecords(){const you=getYouData();return {workoutHistory:state.workoutHistory,food:state.food,activity:state.activity,weights:state.weights,photos:state.photos,dayNotes:state.dayNotes,device:you.device,habits:you.habits,checks:you.checks};}
@@ -1307,6 +1333,24 @@ async function refreshWellbeingQuietly(){
 const wearSync=createWearSync({onMessage:handleWatchMessage});
 function publishWear(){if(!wearSync.available||!state)return;wearSync.publish(()=>{const a=activityToday(),f=nutritionTotals(),g=state.goals||{};let accent='';try{accent=getComputedStyle(document.documentElement).getPropertyValue('--accent').trim();}catch{}
  return buildWearState(state.session||null,{steps:a.steps,stepsGoal:g.steps,kcal:f.calories,kcalGoal:g.calories,protein:f.protein,proteinGoal:g.protein},{accent});});}
+// v3.19 "Recomp today" home-screen widget. Android only; quietly skipped elsewhere.
+let widgetLast='',widgetTimer=null;
+function widgetSnapshot(){
+ const a=activityToday(),f=nutritionTotals(),g=state.goals||{},s=state.session,now=today();
+ const weekStartIso=(()=>{const d=new Date(now+'T12:00:00');d.setDate(d.getDate()-((d.getDay()+6)%7));return d.toISOString().slice(0,10);})();
+ const thisWeek=(state.workoutHistory||[]).filter(w=>w.date>=weekStartIso&&w.date<=now).length;
+ let title,subtitle;
+ if(s){const sets=s.exercises.flatMap(e=>e.sets);title=`${s.name} in progress`;subtitle=`${sets.filter(x=>x.done).length} of ${sets.length} sets done`;}
+ else{const last=[...(state.workoutHistory||[])].sort((x,y)=>String(y.date).localeCompare(String(x.date)))[0];
+  title=thisWeek?`${thisWeek} workout${thisWeek===1?'':'s'} this week`:'No workouts yet this week';
+  if(last){const days=Math.round((new Date(now+'T12:00:00')-new Date(last.date+'T12:00:00'))/86400000);subtitle=`Last: ${last.name} · ${days===0?'today':days===1?'yesterday':days+' days ago'}`;}else subtitle='Tap to plan your first session';}
+ return {title,subtitle,steps:Math.round(a.steps||0),stepsGoal:Math.round(g.steps||0),kcal:Math.round(f.calories||0),kcalGoal:Math.round(g.calories||0),protein:Math.round(f.protein||0),proteinGoal:Math.round(g.protein||0)};
+}
+function publishWidget(){
+ const p=globalThis.Capacitor?.Plugins?.RecompWidget;if(!p?.updateToday||!state)return;
+ clearTimeout(widgetTimer);
+ widgetTimer=setTimeout(()=>{let json;try{json=JSON.stringify(widgetSnapshot());}catch(e){console.error(e);return;}if(json===widgetLast)return;widgetLast=json;Promise.resolve(p.updateToday({json})).catch(()=>{widgetLast='';});},800);
+}
 async function handleWatchMessage(m){
  const s=state?.session;
  if(m.path==='/recomp/hr'){if(s&&addHeartRate(s,m.bpm)){for(const el of document.querySelectorAll('.wear-hr'))el.textContent='♥ '+s.heartRate.last;if(!document.querySelector('.wear-hr'))render();}return;}
@@ -1320,12 +1364,14 @@ async function handleWatchMessage(m){
   case 'rest-skip':if(s.rest)timerControl('timer-skip');break;
  }
 }
-function render(){publishWear();const focusedGoal=tab==='settings'&&document.activeElement?.closest?.('#settings-goals')?document.activeElement.name:null;foodMenuOpen=false;applyTheme();const active=Boolean(state.session&&!state.session.minimized&&tab==='workouts');document.body.classList.toggle('screen-mode',active);
+function render(){publishWear();publishWidget();const focusedGoal=tab==='settings'&&document.activeElement?.closest?.('#settings-goals')?document.activeElement.name:null;foodMenuOpen=false;applyTheme();const active=Boolean(state.session&&!state.session.minimized&&tab==='workouts');document.body.classList.toggle('screen-mode',active);
 // The bottom dock is mounted once on document.body and never rebuilt with page content.
 let section=active?activeWorkoutView():({home:homeView,workouts:workoutView,nutrition:nutritionView,body:bodyView,you:youView,settings:settingsView}[tab]||homeView)();
 $('#app').innerHTML=svgSymbols+`<div class="layout"><aside class="sidebar"><div class="brand"><span class="brand-mark"><svg class="big-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 13h4l2.5-6 4 11 3-8 2 3h3.5"/></svg></span><span class="brand-name">recomp<span style="color:var(--accent)">.</span></span></div>${navHtml()}<div class="sidebar-foot"><div class="row">${svg('cloud','tiny-icon')} Offline-first personal tracker</div><p>Version 2.7 · Preview</p></div></aside><main data-page="${tab}" class="main ${active?'workout-focus-shell':''}">${section}</main></div>${!active&&(tab==='nutrition'||(tab==='body'&&!photoComparing)||tab==='workouts')?quickAddHtml():''}${state.session&&!active?`<div class="floating-workout${tab==='workouts'&&!historyPanel?' on-workouts near-notice':''}" role="button" tabindex="0" data-action="resume-workout" aria-label="Resume ${escapeHtml(state.session.name)}">${svg('dumbbell')}<span class="mini-workout-copy"><b>Workout in progress</b><span class="muted mini-workout-details">${escapeHtml(workoutNameParts(state.session.name)[0])}</span></span><strong class="elapsed mini-workout-time">${elapsed(state.session.startedAt)}</strong><button type="button" class="mini-workout-stop" data-action="stop-workout" aria-label="Stop workout" title="Stop workout">${svg('stop','tiny-icon')}</button></div>`:''}${waterCelebration&&tab==='home'&&!modal?`<div class="water-cheers" role="status" aria-live="polite"><span class="cheers-bubbles" aria-hidden="true">✧ ✦ ✧</span><div><b>Cheers! +${num(waterCelebration.ml)} ml 💧</b><small>Another sip, another win.</small></div><button class="btn water-undo" data-action="undo-water">Undo</button></div>`:''}${taskCelebration?taskWinView():''}${restOverlay()}${modalView()}${confirmation?confirmationHtml(confirmation):''}`;
 syncDock(!active);
 syncRestFloat(active);
+void hydrateExerciseArt(document.getElementById('app'));
+for(const h of document.querySelectorAll('[data-heatmap-scroll]'))h.scrollLeft=h.scrollWidth;
 if(active)resetScrollChrome();
 if(active)updateWorkoutScrollHeader();
 watchSessionNotice();
@@ -1581,6 +1627,31 @@ async function exportData(){
  if(result==='cancelled'){notify('Backup not saved.');return;}
  state.lastExportAt=new Date().toISOString();await persist();render();
  notify(result==='shared'?'Backup ready. Save it somewhere private, like Drive or Files.':'Backup downloaded. Keep it somewhere private.');
+}
+async function importWorkoutsFile(file){
+ if(file.size>20*1024*1024)throw new Error('That file is too large to import.');
+ const result=importWorkouts(await file.text(),{existing:state.workoutHistory});
+ const app=result.format==='hevy'?'Hevy':'Strong';
+ if(!result.workouts.length){notify(result.skipped?`Those ${app} workouts are already in Recomp.`:`No workouts found in that ${app} file.`);return;}
+ const first=result.workouts[0].date,last=result.workouts[result.workouts.length-1].date;
+ if(!await confirmInApp(`${result.sets} sets from ${first} to ${last}${result.skipped?`, ${result.skipped} workouts already here`:''}. They'll appear in your history, monthly recap and heatmap.`,{title:`Import ${result.workouts.length} workout${result.workouts.length===1?'':'s'} from ${app}?`,approveLabel:'Import',danger:false}))return;
+ state.workoutHistory.push(...result.workouts);
+ state.workoutHistory.sort((a,b)=>String(a.date).localeCompare(String(b.date))||(a.startedAt||0)-(b.startedAt||0));
+ await persist();render();notify(`${result.workouts.length} ${app} workouts imported.`);
+}
+async function shareRecap(){
+ const r=monthRecap(state.workoutHistory,recapMonth||recapKey(today()));
+ const css=getComputedStyle(document.documentElement);
+ const url=drawRecapCard(r,{accent:css.getPropertyValue('--accent').trim()||'#6331FB',highlight:'#88F9C0'});
+ const name=`recomp-${r.key}-recap.png`,p=globalThis.Capacitor?.isNativePlatform?.()?globalThis.Capacitor.Plugins:null;
+ if(p?.Filesystem?.writeFile&&p?.Share?.share){
+  const file=await p.Filesystem.writeFile({path:name,data:url.split(',')[1],directory:'CACHE',recursive:true});
+  try{await p.Share.share({title:`My ${r.label} in Recomp`,files:[file.uri],dialogTitle:'Share your month'});}catch(e){if(!/cancel/i.test(String(e?.message||e)))throw e;}
+  return;
+ }
+ const blob=await (await fetch(url)).blob();
+ try{const f=new File([blob],name,{type:'image/png'});if(navigator.canShare?.({files:[f]})){await navigator.share({files:[f],title:`My ${r.label} in Recomp`});return;}}catch(e){if(e?.name==='AbortError')return;}
+ const a=document.createElement('a');a.href=url;a.download=name;document.body.append(a);a.click();a.remove();notify('Recap image saved.');
 }
 async function exportCsv(){
  const d=today();
@@ -1966,6 +2037,11 @@ async function handleAction(el,event){const a=el.dataset.action;if(a==='close-mo
 case 'export-backup':await exportData();break;
  case 'export-csv':await exportCsv();break;
  case 'import-backup':$('#import-file')?.click();break;
+ case 'import-workouts':$('#import-workouts-file')?.click();break;
+ case 'recap-month':{const now=recapKey(today());const next=shiftMonthKey(recapMonth||now,Number(el.dataset.delta)||0);recapMonth=next>now?now:next;render();break;}
+ case 'share-recap':await shareRecap();break;
+ case 'set-place':ensurePlaces();state.activePlace=el.dataset.place;await persist();render();notify(`Training at ${currentPlace()?.name||'this place'}.`);break;
+ case 'delete-place':{ensurePlaces();if(state.places.length<2)break;const p=state.places.find(x=>x.id===el.dataset.place);if(!p||!await sureInApp(el,`Remove ${p.name}?`))break;state.places=state.places.filter(x=>x!==p);ensurePlaces();await persist();render();break;}
  }
 }
 async function onSubmit(form){let data=new FormData(form),id=form.id;
@@ -1992,6 +2068,7 @@ async function onSubmit(form){let data=new FormData(form),id=form.id;
   return;
  }
  if(id==='you-day-note-form'){await saveDayNote(form.dataset.date,{text:data.get('note'),mood:data.get('mood')});noteSavedFor=form.dataset.date;render();notify('Note saved for this day.');return;}
+ if(id==='place-add-form'){ensurePlaces();const name=String(data.get('place')||'').trim().slice(0,30);if(!name)return;const id2='place-'+Date.now().toString(36);state.places.push({id:id2,name,kit:[]});await persist();render();notify(`${name} added. Tick the kit it has.`);return;}
  if(id==='you-add-habit-form'){addYouHabit(data.get('habit'));render();notify('Wellbeing habit added.');return;}
 
  if(id==='form-water'){let amount=n(data.get('amount'));if(amount<=0||amount>15000)throw new Error('Enter a water amount between 1 and 15,000 ml');state.water.push({id:uid(),date:data.get('date'),ml:amount});notify(`Added ${amount} ml`);}
@@ -2243,6 +2320,8 @@ if(el.id==='compare-view'){compareView=el.value;const photos=state.photos.filter
 if(el.id==='compare-first'||el.id==='compare-second')updateCompare();
 if(el.id==='guide-view'){guideView=el.value;updateGuideReference();}
 if(el.id==='guide-date')guideDate=el.value;
+if(el.id==='import-workouts-file'&&el.files?.[0])try{await importWorkoutsFile(el.files[0]);}catch(err){console.error(err);notify(err.message||'That file could not be imported');}finally{el.value='';}
+if(el.dataset.kitPlace){ensurePlaces();const p=state.places.find(x=>x.id===el.dataset.kitPlace);if(p){p.kit=el.checked?[...new Set([...p.kit,el.dataset.kit])]:p.kit.filter(k=>k!==el.dataset.kit);await persist();}}
 if(el.id==='import-file'&&el.files?.[0])try{await importData(el.files[0]);}catch(err){console.error(err);notify(err.message||'Backup could not be imported');}
 });
 
