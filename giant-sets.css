@@ -80,3 +80,16 @@
 .exercise-picture{position:relative;display:block;width:100%;padding:0;margin:.25rem 0 .75rem;border:0;border-radius:16px;overflow:hidden;background:var(--panel2,#1d2936);aspect-ratio:16/9;cursor:pointer}
 .exercise-picture img{display:block;width:100%;height:100%;object-fit:cover}
 .exercise-picture-label{position:absolute;left:.6rem;bottom:.6rem;padding:.3rem .65rem;border-radius:999px;background:rgba(0,0,0,.6);color:#fff;font-size:.8rem;font-weight:600}
+/* v3.19 animated exercise illustrations (Workout Guide / Everkinetic, CC BY-SA 4.0) */
+.exercise-art{position:relative;display:grid;place-items:center;width:100%;height:190px;padding:8px 0;margin:.25rem 0 .75rem;border:0;border-radius:18px;cursor:pointer;
+ background:radial-gradient(120% 90% at 50% 100%,color-mix(in srgb,var(--accent) 14%,transparent),transparent 70%),color-mix(in srgb,var(--text) 4%,transparent)}
+.exercise-art-stage{display:block;width:174px;height:174px}
+.exercise-art-stage svg{width:100%;height:100%;overflow:visible}
+.art-frame{fill:var(--accent);opacity:0}
+.frames-1 .f1{opacity:1}
+.frames-2 .art-frame{animation:art-frames-2 2s infinite}.frames-2 .f2{animation-delay:-1s}
+.frames-3 .art-frame{animation:art-frames-3 2.7s infinite}.frames-3 .f2{animation-delay:-1.8s}.frames-3 .f3{animation-delay:-.9s}
+@keyframes art-frames-2{0%,46%{opacity:1}50%,96%{opacity:0}100%{opacity:1}}
+@keyframes art-frames-3{0%,30%{opacity:1}33.4%,96%{opacity:0}100%{opacity:1}}
+.exercise-art .exercise-picture-label{left:.6rem;bottom:.6rem}
+@media (prefers-reduced-motion:reduce){.exercise-art .art-frame{animation:none;opacity:0}.exercise-art .f1{opacity:1}}

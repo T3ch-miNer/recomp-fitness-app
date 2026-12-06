@@ -1,4 +1,5 @@
 import {getExerciseVideoDetails} from './exercise-guides.js';
+import {exerciseArt} from './exercise-art.js';
 
 const escapeHtml=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
@@ -8,7 +9,9 @@ export function exercisePictureUrl(name){
  const id=getExerciseVideoDetails(name)?.id;
  return id&&/^[A-Za-z0-9_-]{11}$/.test(id)?`https://i.ytimg.com/vi/${id}/mqdefault.jpg`:null;
 }
+// v3.19: an animated illustration when one exists, otherwise the video still.
 export function exercisePicture(name,index){
+ const art=exerciseArt(name,index);if(art)return art;
  const url=exercisePictureUrl(name);
  if(!url)return '';
  const safe=escapeHtml(name);
