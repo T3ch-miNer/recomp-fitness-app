@@ -7,7 +7,7 @@ import {exercisePicture} from './exercise-picture.js';
 import {hydrateExerciseArt,ART_CREDIT} from './exercise-art.js';
 import {renderHeatmap,monthRecap,renderMonthRecap,drawRecapCard,monthKey as recapKey,shiftMonthKey} from './training-insights.js';
 import {importWorkouts} from './workout-import.js';
-import {KIT,defaultPlaces,activeKit,fitsKit,missingKit,kitAlternatives} from './equipment.js';
+import {KIT,defaultPlaces,activeKit,missingKit,kitAlternatives} from './equipment.js';
 import {createWearSync,buildWearState,addHeartRate,heartRateSummary,liveHeartRate} from './wear-bridge.js';
 import {createWorkoutBackGuard} from './workout-back.js';
 import {createPageHistory} from './page-history.js';

@@ -7,7 +7,7 @@ const LB=0.45359237;
 const MONTHS={jan:0,feb:1,mar:2,apr:3,may:4,jun:5,jul:6,aug:7,sep:8,oct:9,nov:10,dec:11};
 
 export function parseCsv(text){
- const src=String(text||'').replace(/^﻿/,'');
+ const src=String(text||'').replace(/^\uFEFF/,'');
  const firstLine=src.split(/\r?\n/,1)[0]||'';
  const delim=(firstLine.match(/;/g)||[]).length>(firstLine.match(/,/g)||[]).length?';':',';
  const rows=[];let row=[],field='',quoted=false;
