@@ -637,3 +637,7 @@ html.has-rest-float .main{padding-bottom:calc(96px + env(safe-area-inset-bottom,
 .kit-note{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:.25rem 0 .6rem;padding:10px 12px;border-radius:14px;font-size:13px;line-height:1.35;color:var(--text);background:color-mix(in srgb,#f5a524 14%,transparent);border:1px solid color-mix(in srgb,#f5a524 40%,transparent)}
 .kit-note .btn{flex:none;min-height:36px;padding:0 14px}
 .credits-line a{color:var(--accent)}
+/* v3.19.1 moving phones */
+.move-phone-card h3{margin:0 0 8px;font-size:17px}
+.move-phone-card ol{margin:0 0 14px;padding-left:20px;display:grid;gap:6px;color:var(--muted);font-size:14px;line-height:1.45}
+.move-phone-card b{color:var(--text)}
