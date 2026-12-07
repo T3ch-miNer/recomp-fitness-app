@@ -37,7 +37,7 @@ test('only bounded daily totals are accepted from Android and users can erase th
 });
 test('browser You dashboard never claims to read Android statistics',()=>{
  reset();
- const html=renderYouPage({date:'2026-10-27',activity:{steps:4800},stepGoal:8000,dailyTasksDone:1,dailyTasksTotal:3});
+ const html=renderYouPage({date:'2026-10-27',activity:{steps:4800},stepGoal:8000,dailyTasksDone:1,dailyTasksTotal:3,layout:{hidden:[]}});
  assert.match(html,/You\./);
  assert.doesNotMatch(html,/4,800/,'steps live on Home now');
  assert.match(html,/Habits/);
@@ -50,4 +50,21 @@ test('browser You dashboard never claims to read Android statistics',()=>{
  const sw=readFileSync(new URL('../sw.js',import.meta.url),'utf8');
  assert.match(sw,/recipe-variations\.js/);
  assert.match(sw,/you-page\.js/);
+});
+
+test('v3.20 You page widgets can be reordered, hidden and reset, with calmer defaults',async()=>{
+ const {YOU_WIDGETS,YOU_DEFAULT_HIDDEN,youLayoutOrder,moveYouWidget,toggleYouWidget}=await import('../you-page.js');
+ reset();
+ const calm=renderYouPage({date:'2026-10-27',insightsHtml:{mood:'<p>MOODCARD</p>',training:'<p>TRAININGCARD</p>'}});
+ assert.doesNotMatch(calm,/MOODCARD/);assert.match(calm,/TRAININGCARD/);assert.ok(YOU_DEFAULT_HIDDEN.includes('phone'));
+ assert.match(calm,/data-action="you-customise"/);assert.doesNotMatch(calm,/you-layout-editor/);
+ let layout=moveYouWidget(null,'habits',-1);
+ assert.ok(youLayoutOrder(layout).indexOf('habits')<youLayoutOrder(null).indexOf('habits'));
+ layout=toggleYouWidget(layout,'mood');
+ const shown=renderYouPage({date:'2026-10-27',insightsHtml:{mood:'<p>MOODCARD</p>'},layout,editing:true});
+ assert.match(shown,/MOODCARD/);assert.match(shown,/you-layout-editor/);assert.match(shown,/data-action="you-widget-toggle"/);
+ const none=renderYouPage({date:'2026-10-27',layout:{hidden:YOU_WIDGETS.map(w=>w[0])}});
+ assert.match(none,/Everything is hidden/);
+ const app=readFileSync(new URL('../app.js',import.meta.url),'utf8');
+ for(const a of ["case 'you-customise'","case 'you-widget-move'","case 'you-widget-toggle'","case 'you-widget-reset'","layout:state.preferences?.youLayout"])assert.ok(app.includes(a),a);
 });

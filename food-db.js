@@ -1,4 +1,5 @@
 import {makeRecipeVariations} from './recipe-variations.js';
+import {BASIC_FOODS} from './basic-foods.js';
 // Recomp Indian Home Foods, expanded catalogue (v2.3.1).
 // Recipes and ingredient weights are authored for Recomp as illustrative averages;
 // they were not extracted from commercial applications or restricted recipe datasets.
@@ -344,7 +345,8 @@ if(new Set(RECIPES.map(recipe=>recipe[0])).size!==RECIPES.length)throw new Error
 const BASE_RECIPES=Object.freeze(RECIPES.map(compute));
 // More than 1,000 additional fully calculated meal variations are available offline.
 // This is intentionally labelled as meal variations, not 1,000 independently tested recipes.
-const BUNDLED_FOODS=Object.freeze([...BASE_RECIPES,...makeRecipeVariations(BASE_RECIPES,INGREDIENT_REFERENCE,1000)]);
+// v3.20: everyday basics come first, so a plain search like "egg" finds a boiled egg before egg curries.
+const BUNDLED_FOODS=Object.freeze([...BASIC_FOODS,...BASE_RECIPES,...makeRecipeVariations(BASE_RECIPES,INGREDIENT_REFERENCE,1000)]);
 export let FOOD_ITEMS=BUNDLED_FOODS;
 export let FOOD_COUNT=FOOD_ITEMS.length;
 /** An online estimate replaces only a catalogue entry with the same stable ID.
@@ -370,7 +372,7 @@ export function searchFoods(query,limit=24){
  return FOOD_ITEMS.map((item,index)=>{
   const n=normalise(item.name),s=normalise(item.aliases),all=n+' '+s+' '+normalise(item.category);
   if(!words.every(word=>all.includes(word)))return null;
-  const score=(n===q?1000:0)+(n.startsWith(q)?300:0)+(s.split(' ').includes(q)?120:0)+(n.includes(q)?80:0)-index/1000;
+  const score=(n===q?1000:0)+(n.startsWith(q)?300:0)+(s.split(' ').includes(q)?120:0)+(n.includes(q)?80:0)+(item.type==='basic'?60:0)-index/1000;
   return {item,score};
  }).filter(Boolean).sort((a,b)=>b.score-a.score).slice(0,limit).map(x=>x.item);
 }

@@ -115,29 +115,68 @@ export function recentScreenMinutes(device,date,days=7){
 }
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const prettyMinutes=value=>value==null?'Not connected':Math.floor(value/60)+'h '+String(value%60).padStart(2,'0')+'m';
-export function renderYouPage({date,dailyTasksDone=0,dailyTasksTotal=0,calendarHtml='',headerHtml='',insightsHtml={},hour=new Date().getHours()}){
+// v3.20 You page widgets: reorder, hide and add back. Calmer defaults.
+export const YOU_WIDGETS=Object.freeze([
+ ['calendar','Calendar','Your days at a glance'],
+ ['insight','Weekly insight','One line about your week'],
+ ['checkin','Weekly check-in','Weight and measurements trend'],
+ ['habits','Habits','Daily habits and streak'],
+ ['training','Training weeks','Workouts per week'],
+ ['recap','Monthly recap','Your month in numbers'],
+ ['heatmap','Year heatmap','Training days this year'],
+ ['mood','Mood','How you have been feeling'],
+ ['phone','Phone use','Screen time and unlocks']
+]);
+export const YOU_DEFAULT_HIDDEN=Object.freeze(['mood','heatmap','phone','insight']);
+export function youLayoutOrder(layout){
+ const ids=YOU_WIDGETS.map(w=>w[0]),saved=(layout?.order||[]).filter(id=>ids.includes(id));
+ return [...saved,...ids.filter(id=>!saved.includes(id))];
+}
+export function moveYouWidget(layout,id,delta){
+ const order=youLayoutOrder(layout),i=order.indexOf(id),j=i+delta;
+ if(i<0||j<0||j>=order.length)return {...layout,order};
+ [order[i],order[j]]=[order[j],order[i]];
+ return {...layout,order,hidden:[...(layout?.hidden||YOU_DEFAULT_HIDDEN)]};
+}
+export function toggleYouWidget(layout,id){
+ const hidden=new Set(layout?.hidden||YOU_DEFAULT_HIDDEN);
+ hidden.has(id)?hidden.delete(id):hidden.add(id);
+ return {...layout,order:youLayoutOrder(layout),hidden:[...hidden]};
+}
+function youLayoutEditor(order,hidden){
+ const info=Object.fromEntries(YOU_WIDGETS.map(([id,title,desc])=>[id,{title,desc}]));
+ return `<section class="you-card you-layout-editor" aria-label="Customise the You page"><h3>Your page</h3><p class="you-caption">Show only what helps. Use the arrows to reorder.</p><ol>${order.map((id,i)=>`<li class="${hidden.has(id)?'is-hidden':''}"><div><b>${esc(info[id].title)}</b><span>${esc(info[id].desc)}</span></div><div class="you-layout-controls"><button type="button" class="you-move" data-action="you-widget-move" data-widget="${id}" data-delta="-1" aria-label="Move ${esc(info[id].title)} up" ${i===0?'disabled':''}>↑</button><button type="button" class="you-move" data-action="you-widget-move" data-widget="${id}" data-delta="1" aria-label="Move ${esc(info[id].title)} down" ${i===order.length-1?'disabled':''}>↓</button><button type="button" class="you-toggle ${hidden.has(id)?'':'is-on'}" role="switch" aria-checked="${hidden.has(id)?'false':'true'}" data-action="you-widget-toggle" data-widget="${id}" aria-label="Show ${esc(info[id].title)}"><span></span></button></div></li>`).join('')}</ol><button type="button" class="btn ghost small-btn" data-action="you-widget-reset">Reset to default</button></section>`;
+}
+export function renderYouPage({date,dailyTasksDone=0,dailyTasksTotal=0,calendarHtml='',headerHtml='',insightsHtml={},hour=new Date().getHours(),layout=null,editing=false}){
  const data=getYouData(),habit=todayHabitStats(data,date),streak=habitStreak(data,date);
  const device=data.device[date],native=isNativeWellbeingAvailable();
  const fb=device?screenTimeFeedback({minutes:Number(device.screenMinutes),unlocks:Number(device.unlocks),recent:recentScreenMinutes(data.device,date),partial:hour<21}):null;
  const feedbackHtml=fb?`<div class="you-screen-feedback ${fb.level}" aria-live="polite"><span class="you-feedback-mark" aria-hidden="true"></span><div><strong>${esc(fb.title)}</strong><p>${esc(fb.message)}${fb.trend?' '+esc(fb.trend):''}</p>${fb.tip?`<p class="you-feedback-tip">${esc(fb.tip)}</p>`:''}${fb.checks?`<p class="you-feedback-tip">${esc(fb.checks)}</p>`:''}</div></div>`:'';
  const phoneOpts={feedbackHtml,unlocks:device?Number(device.unlocks):null,native,hasToday:Boolean(device)};
  const phone=typeof insightsHtml.phone==='function'?insightsHtml.phone(phoneOpts):phoneCard(screenWeek(data.device,date),phoneOpts);
- return `${headerHtml||'<header class="you-header"><span class="eyebrow">Your wellbeing</span><h1 class="page-title">You.</h1><p class="subhead">Small daily wins, without the pressure.</p></header>'}
- ${calendarHtml}
- ${insightsHtml.insight?`<section class="you-insight" aria-label="Weekly insight"><span class="you-insight-mark" aria-hidden="true">✦</span><p>${esc(insightsHtml.insight)}</p></section>`:''}
- ${insightsHtml.checkin||''}
- ${insightsHtml.mood||''}
- ${insightsHtml.recap||''}
- ${insightsHtml.heatmap||''}
- ${insightsHtml.training||''}
- ${phone}
- ${native?`<div class="you-actions you-usage-actions"><button class="btn" data-action="you-usage-settings">Usage Access settings</button><button class="btn primary" data-action="you-refresh-device">Refresh usage</button>${device?'<button class="btn ghost" data-action="you-clear-device" data-hold="1500">Hold to clear usage history</button>':''}</div>`:''}
- <div class="you-section-title"><h2>Habits</h2><span>${streak} day streak · ${habit.completed} of ${habit.total} today</span></div>
+ const blocks={
+  calendar:calendarHtml,
+  insight:insightsHtml.insight?`<section class="you-insight" aria-label="Weekly insight"><span class="you-insight-mark" aria-hidden="true">✦</span><p>${esc(insightsHtml.insight)}</p></section>`:'',
+  checkin:insightsHtml.checkin||'',
+  mood:insightsHtml.mood||'',
+  recap:insightsHtml.recap||'',
+  heatmap:insightsHtml.heatmap||'',
+  training:insightsHtml.training||'',
+  phone:`${phone}
+ ${native?`<div class="you-actions you-usage-actions"><button class="btn" data-action="you-usage-settings">Usage Access settings</button><button class="btn primary" data-action="you-refresh-device">Refresh usage</button>${device?'<button class="btn ghost" data-action="you-clear-device" data-hold="1500">Hold to clear usage history</button>':''}</div>`:''}`,
+  habits:` <div class="you-section-title"><h2>Habits</h2><span>${streak} day streak · ${habit.completed} of ${habit.total} today</span></div>
  ${streakBadge(streak)}
  <section class="you-card you-habit-list" aria-label="Daily habits">
   <div class="you-bar" role="progressbar" aria-valuemin="0" aria-valuemax="${habit.total}" aria-valuenow="${habit.completed}" aria-label="Habits completed today"><span style="width:${habit.total?Math.round(100*habit.completed/habit.total):0}%"></span></div>
   ${data.habits.length?data.habits.map(h=>`<div class="you-habit"><label><input type="checkbox" data-you-habit="${esc(h.id)}" ${data.checks?.[date]?.[h.id]?'checked':''}/><span>${esc(h.label)}</span></label><button class="you-remove-habit" data-action="you-remove-habit" data-id="${esc(h.id)}" data-hold="1200" title="Hold to remove" aria-label="Hold to remove ${esc(h.label)}">×</button></div>`).join(''):'<p class="you-caption">Add a habit that helps you switch off, like a screen-free walk.</p>'}
   <form id="you-add-habit-form" class="you-add-form"><input class="input" name="habit" type="text" maxlength="70" placeholder="Add your own habit" required aria-label="New wellbeing habit"/><button type="submit" class="btn primary">Add</button></form>
   <p class="you-caption">${dailyTasksDone} of ${dailyTasksTotal} Recomp tasks done today. Habits and phone use stay on this phone, not in cloud backup.</p>
- </section>`;
+ </section>`
+ };
+ const order=youLayoutOrder(layout),hidden=new Set(layout?.hidden||YOU_DEFAULT_HIDDEN);
+ const header=`${headerHtml||'<header class="you-header"><span class="eyebrow">Your wellbeing</span><h1 class="page-title">You.</h1><p class="subhead">Small daily wins, without the pressure.</p></header>'}`;
+ const customise=`<div class="you-customise-bar"><button type="button" class="btn ghost you-customise-btn" data-action="you-customise" aria-expanded="${editing?'true':'false'}">${editing?'Done':'Customise page'}</button></div>`;
+ const editor=editing?youLayoutEditor(order,hidden):'';
+ const body=order.filter(id=>!hidden.has(id)&&blocks[id]).map(id=>`<div class="you-block" data-you-block="${id}">${blocks[id]}</div>`).join('\n');
+ return `${header}${customise}${editor}${body||'<p class="you-empty">Everything is hidden. Tap Customise page to add widgets back.</p>'}`;
 }

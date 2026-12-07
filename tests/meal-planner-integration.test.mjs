@@ -4,8 +4,9 @@ import {readFile} from 'node:fs/promises';
 
 const foodSource=await readFile(new URL('../food-db.js',import.meta.url),'utf8');
 const variationSource=await readFile(new URL('../recipe-variations.js',import.meta.url),'utf8');
+const basicUrl='data:text/javascript;base64,'+Buffer.from(await readFile(new URL('../basic-foods.js',import.meta.url),'utf8')).toString('base64');
 const variationUrl='data:text/javascript;base64,'+Buffer.from(variationSource).toString('base64');
-const foodUrl='data:text/javascript;base64,'+Buffer.from(foodSource.replace("from './recipe-variations.js'","from '"+variationUrl+"'")).toString('base64');
+const foodUrl='data:text/javascript;base64,'+Buffer.from(foodSource.replace("from './recipe-variations.js'","from '"+variationUrl+"'").replace("from './basic-foods.js'","from '"+basicUrl+"'")).toString('base64');
 const foodDb=await import(foodUrl);
 const plannerSource=await readFile(new URL('../meal-planner.js',import.meta.url),'utf8');
 const confirmSource=await readFile(new URL('../confirmation-dialog.js',import.meta.url),'utf8');
@@ -24,7 +25,7 @@ const keys=['calories','protein','carbs','fat','fibre'];
 
 test('all 290 original Indian foods can become separate editable four-serving recipes',()=>{
  assert.ok(foodDb.FOOD_COUNT>=1290);
- const classics=foodDb.FOOD_ITEMS.filter(f=>!f.id.startsWith('meal-v3-'));
+ const classics=foodDb.FOOD_ITEMS.filter(f=>!f.id.startsWith('meal-v3-')&&f.type!=='basic');
  assert.equal(classics.length,290);
  const converted=classics.map(catalogueRecipeFromFood);
  assert.equal(new Set(converted.map(r=>r.id)).size,290);
