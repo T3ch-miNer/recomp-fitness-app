@@ -29,8 +29,12 @@ test('a missed set means stay and beat the reps',()=>{
 test('only the heaviest sets count, and timed or empty work gets no suggestion',()=>{
  const warm=[{done:true,kg:20,reps:5},...sets(50,6,6)];
  assert.equal(suggestNext(warm,{target:6}).kg,52.5);
- assert.equal(suggestNext(sets(0,30,30),{target:30}),null);
- assert.equal(suggestNext(sets(20,30),{target:30,unit:'seconds'}),null);
+ // v3.21: bodyweight adds a rep, timed holds add seconds.
+ assert.equal(suggestNext(sets(0,30,30),{target:30}).reps,31);
+ assert.equal(suggestNext(sets(20,30),{target:30,unit:'seconds'}).reps,35);
+ assert.equal(suggestNext(sets(0,60,60),{target:60,unit:'seconds'}).text,'Try 70 s');
+ assert.equal(suggestNext(sets(0,12,10),{target:12}).kind,'stay');
+ assert.match(suggestNext(sets(40,8,8,8),{target:8}).why,/go for 9/);
  assert.equal(suggestNext([],{target:8}),null);
  assert.equal(suggestNext(sets(40,10,10),{}).kind,'add');
 });

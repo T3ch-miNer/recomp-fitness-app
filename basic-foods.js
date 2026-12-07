@@ -47,8 +47,8 @@ const ROWS=[
  ['hummus','Hummus','houmous chickpea dip','Bread & spreads',[166,7.9,14.3,9.6,6],60,'4 tbsp'],
  // Simple plates
  ['pb-jam-sandwich','Peanut butter and jam sandwich','pbj pb&j peanut butter jelly sandwich','Simple meals',[340,14.1,40.1,14.8,5.7],124,'1 sandwich'],
- ['pb-toast','Peanut butter toast','peanut butter on toast','Simple meals',[352,16.7,34.6,17.7,6.7],52,'1 slice'],
- ['pb-banana-toast','Peanut butter banana toast','toast with peanut butter and banana','Simple meals',[245,10,36,9.5,5],110,'1 slice'],
+ ['pb-toast','Peanut butter toast','peanut butter on toast pb','Simple meals',[352,16.7,34.6,17.7,6.7],52,'1 slice'],
+ ['pb-banana-toast','Peanut butter banana toast','toast with peanut butter and banana pb','Simple meals',[245,10,36,9.5,5],110,'1 slice'],
  ['avocado-toast','Avocado toast','avo toast sourdough smashed avocado','Simple meals',[207,5.8,26.7,9.3,5.2],120,'1 slice'],
  ['avocado-egg-toast','Avocado toast with egg','avo toast with fried egg','Simple meals',[200,8.4,20.5,10,3.8],170,'1 slice with egg'],
  ['egg-on-toast','Eggs on toast','scrambled eggs on toast','Simple meals',[190,10,15,10,2],190,'2 eggs, 1 slice'],

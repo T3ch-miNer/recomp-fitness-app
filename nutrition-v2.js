@@ -19,7 +19,7 @@ const amount=(food,grams)=>nutrientsForGrams(food,Number(grams));
 const fmt=(value)=>Math.round(Number(value)||0).toLocaleString('en-GB');
 const mealOptions=current=>meals.map(m=>`<option ${current===m?'selected':''} value="${m}">${m}</option>`).join('');
 
-export function openNutrition({mode='home',meal,save,manual,notify,lookupProduct}={}) {
+export function openNutrition({mode='home',meal,save,manual,notify,lookupProduct,shortcuts=null}={}) {
  let page=['home','search','photo','barcode'].includes(mode)?mode:'home';
  // Opened straight into one mode (from the quick-add menu): Back from that page closes the sheet.
  const entryPage=page;
@@ -57,16 +57,28 @@ export function openNutrition({mode='home',meal,save,manual,notify,lookupProduct
   const missing=food.source==='Open Food Facts'?nutrients.filter(k=>food.per100?.[k]==null):[];
   return `<div class="nf-macros"><div class="nf-kcal"><span>${food.source==='Open Food Facts'?'Packaged nutrition':'Estimated nutrition'}</span><strong>${fmt(v.calories)} <small>kcal</small></strong></div><div class="nf-macro-grid"><span><b>${value('protein')}</b><small>Protein</small></span><span><b>${value('carbs')}</b><small>Carbs</small></span><span><b>${value('fat')}</b><small>Fat</small></span><span><b>${value('fibre')}</b><small>Fibre</small></span></div>${missing.length?`<p class="nf-missing-note">Not listed: ${missing.map(esc).join(', ')}. You can fill in these values from the packet. Unfilled values are logged as 0 and labelled incomplete.</p>`:''}</div>`;
  }
- function results(q,limit=12){return searchFoods(q,limit).map(food=>`<button class="nf-food-result" type="button" data-nf="pick" data-id="${esc(food.id)}"><span><b>${esc(food.name)}</b><small>${food.portion?`${esc(food.portion)} · ${fmt(Math.round(food.per100.calories*food.defaultGrams/100))} kcal`:`${esc(food.category)} · ≈${fmt(food.per100.calories)} kcal/100g`}</small></span><span class="nf-result-arrow" aria-hidden="true">+</span></button>`).join('')||'<p class="nf-empty">No matching food. Try another name or enter it manually.</p>';}
+ function foodRow(food){return `<button class="nf-food-result" type="button" data-nf="pick" data-id="${esc(food.id)}"><span><b>${esc(food.name)}</b><small>${food.portion?`${esc(food.portion)} · ${fmt(Math.round(food.per100.calories*food.defaultGrams/100))} kcal`:`${esc(food.category)} · ≈${fmt(food.per100.calories)} kcal/100g`}</small></span><span class="nf-result-arrow" aria-hidden="true">+</span></button>`;}
+ function results(q,limit=12){if(!String(q||'').trim()&&shortcuts)return quickPicks();return searchFoods(q,limit).map(foodRow).join('')||'<p class="nf-empty">No matching food. Try another name or enter it manually.</p>';}
+ // Empty search: shortcuts for the meal being logged, before any typing.
+ function quickPicks(){
+  const fmtKcal=rows=>fmt(Math.round(rows.reduce((t,r)=>t+(Number(r.calories)||0),0)));
+  const chips=`<div class="nf-meal-chips" role="group" aria-label="Meal">${meals.map(m=>`<button type="button" class="nf-meal-chip ${m===selectedMeal?'active':''}" data-nf="meal-chip" data-meal="${m}" aria-pressed="${m===selectedMeal}">${m}</button>`).join('')}</div>`;
+  let yesterday=[],saved=[],suggested=[],recent=[];
+  try{yesterday=shortcuts.yesterday?.(selectedMeal,date)||[];saved=shortcuts.savedMeals?.()||[];suggested=shortcuts.suggest?.(selectedMeal)||[];recent=(shortcuts.recent?.()||[]).map(r=>findFood(r.foodId)).filter(Boolean);}catch(err){console.warn('Food shortcuts unavailable:',err);}
+  const shown=new Set(suggested.map(f=>f.id));recent=recent.filter(f=>!shown.has(f.id)).slice(0,5);
+  const repeat=yesterday.length?`<button type="button" class="nf-repeat" data-nf="log-yesterday"><span class="nf-repeat-icon" aria-hidden="true">↻</span><span><b>Same as yesterday</b><small>${yesterday.length} ${yesterday.length===1?'food':'foods'} · ${fmtKcal(yesterday)} kcal · ${esc(yesterday.map(r=>r.name).slice(0,3).join(', '))}${yesterday.length>3?'…':''}</small></span><span class="nf-result-arrow" aria-hidden="true">+</span></button>`:'';
+  const mealsHtml=saved.length?`<h4 class="nf-section">Your meals</h4><div class="nf-saved-meals">${saved.map(m=>`<button type="button" class="nf-saved-meal" data-nf="log-saved" data-id="${esc(m.id)}"><b>${esc(m.name)}</b><small>${m.items.length} ${m.items.length===1?'food':'foods'} · ${fmtKcal(m.items)} kcal</small></button>`).join('')}</div>`:'';
+  return `${chips}${repeat}${mealsHtml}${suggested.length?`<h4 class="nf-section">Suggested for ${esc(selectedMeal.toLowerCase())}</h4>${suggested.map(foodRow).join('')}`:''}${recent.length?`<h4 class="nf-section">Recent</h4>${recent.map(foodRow).join('')}`:''}`;
+ }
  function home(){return `<p class="nf-intro">How would you like to log your food?</p><div class="nf-choice-list">
- <button class="nf-choice" data-nf="go" data-mode="search"><span class="nf-choice-icon">${ico('search')}</span><span><b>Search food</b><small>Indian meals and ingredients · works offline</small></span><span class="nf-chevron">›</span></button>
+ <button class="nf-choice" data-nf="go" data-mode="search"><span class="nf-choice-icon">${ico('search')}</span><span><b>Search food</b><small>Everyday basics and Indian meals · works offline</small></span><span class="nf-chevron">›</span></button>
  <button class="nf-choice" data-nf="go" data-mode="photo"><span class="nf-choice-icon">${ico('photo')}</span><span><b>Photo meal</b><small>Take a photo or choose from your gallery</small></span><span class="nf-chevron">›</span></button>
  <button class="nf-choice" data-nf="go" data-mode="barcode"><span class="nf-choice-icon">${ico('barcode')}</span><span><b>Scan barcode</b><small>Look up packaged foods</small></span><span class="nf-chevron">›</span></button></div><button class="nf-text-action nf-home-manual" data-nf="manual">Enter nutrition manually</button>`;}
  function search(){return `<p class="nf-subtle">${FOOD_ITEMS.length.toLocaleString('en-GB')} foods, from everyday basics like eggs and avocado to Indian home cooking. Find one, then confirm the portion.</p><label class="nf-field nf-search-field"><span class="nf-sr">Find a food</span><input id="nf-search" type="search" value="${esc(query)}" placeholder="Search egg, avocado, roti, dal…" autocomplete="off" spellcheck="false"></label><div id="nf-results" class="nf-food-results">${results(query)}</div><button class="nf-text-action" data-nf="manual">Can't find it? Enter manually</button>`;}
  function portion(){
   const packaged=selected?.source==='Open Food Facts';
   const edit=packaged?`<div class="nf-product-edit"><h4>Nutrition per 100 g / 100 ml</h4><p>Confirm the German package label or correct incomplete community data.</p><div class="nf-product-fields">${nutrients.map(k=>`<label class="nf-field"><span>${esc({calories:'Energy (kcal)',protein:'Protein (g)',carbs:'Carbohydrates (g)',fat:'Fat (g)',fibre:'Fibre (g)'}[k])}</span><input type="number" min="0" max="100000" step="0.1" inputmode="decimal" data-nf-per100="${k}" value="${selected.per100?.[k]==null?'':esc(selected.per100[k])}" placeholder="Not listed"></label>`).join('')}</div></div>`:'';
-  return `<div class="nf-picked"><span class="nf-overline">${packaged?'PACKAGED FOOD · GERMAN LABEL':'INDIAN HOME-FOOD ESTIMATE'}</span><h3>${esc(selected?.name)}</h3><p>${packaged?`Open Food Facts · ${esc(selected?.brand||'Community product')} ${selected?.cached?'· Cached':''}${selected?.stores?' · Shops listed: '+esc(selected.stores):''}. Always check the packet.`:'Ingredients and cooking oil change the values.'}</p></div>
+  return `<div class="nf-picked"><span class="nf-overline">${packaged?'PACKAGED FOOD · GERMAN LABEL':selected?.type==='basic'?'EVERYDAY FOOD · TYPICAL VALUES':'INDIAN HOME-FOOD ESTIMATE'}</span><h3>${esc(selected?.name)}</h3><p>${packaged?`Open Food Facts · ${esc(selected?.brand||'Community product')} ${selected?.cached?'· Cached':''}${selected?.stores?' · Shops listed: '+esc(selected.stores):''}. Always check the packet.`:selected?.type==='basic'?`${esc(selected.portion||'')}. Brands and recipes vary a little.`:'Ingredients and cooking oil change the values.'}</p></div>
   ${mealDateFields()}<label class="nf-field nf-portion"><span>Portion eaten <em>(grams / ml)</em></span><div class="nf-quantity"><input id="nf-grams" type="number" inputmode="decimal" min="1" max="5000" step="1" value="${esc(grams)}" required><span>g / ml</span></div></label>${edit}<div id="nf-macros">${macros(selected,grams)}</div>${notice?`<p class="nf-status" role="status">${esc(notice)}</p>`:''}`;
  }
  function photoChoose(){return `<div class="nf-photo-lead"><span class="nf-photo-illustration" aria-hidden="true">${ico('photo')}</span><h3>Log a meal from a photo</h3><p>Choose a photo and Hugging Face will identify the whole dish automatically. Review the estimate before adding it to your diary.</p></div>
@@ -384,6 +396,13 @@ ${suggestions.length?`<div class="nf-suggestions"><span class="nf-section-label"
  async function action(e){const target=e.target.closest('[data-nf]');if(!target)return;const a=target.dataset.nf;e.preventDefault();
   if(a==='close'){close();return;}if(a==='back'){back();return;}if(a==='go'){go(target.dataset.mode);return;}if(a==='gallery'||a==='take'){host.querySelector(a==='gallery'?'#nf-gallery-input':'#nf-camera-input').click();return;}
   if(a==='manual'){close();manual(selectedMeal);return;}if(a==='barcode-image'){host.querySelector('#nf-barcode-image')?.click();return;}
+  if(a==='meal-chip'){if(meals.includes(target.dataset.meal)){selectedMeal=target.dataset.meal;const c=host.querySelector('#nf-results');if(c)c.innerHTML=results(query);}return;}
+  if(a==='log-yesterday'||a==='log-saved'){
+   if(!shortcuts)return;
+   const rows=a==='log-yesterday'?shortcuts.yesterday(selectedMeal,date):(shortcuts.savedMeals().find(m=>m.id===target.dataset.id)?.items||[]);
+   if(!rows.length)return;
+   await saveEntries(rows.map(r=>shortcuts.copy(r,{date,meal:selectedMeal})));return;
+  }
   if(a==='pick'){const food=findFood(target.dataset.id);if(!food)return;if(page==='photo'){addPhotoFood(food.id);return;}selectFood(food,'search');return;}
   if(a==='save-portion'){
     validate();
