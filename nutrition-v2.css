@@ -138,3 +138,20 @@ body.nf-open{overflow:hidden}
 .nutrition-intake-card .plate-guide-button{margin-top:16px;justify-content:center;gap:8px}
 .meal-guide-modal>:first-child{margin-top:0}
 .meal-guide-modal .card,.meal-guide-modal section{box-shadow:none}
+/* v3.21 quick picks: shown before you type */
+.nf-meal-chips{position:sticky;top:0;z-index:1;display:flex;gap:6px;padding:10px;background:var(--panel);border-bottom:1px solid var(--line);overflow-x:auto;scrollbar-width:none}
+.nf-meal-chips::-webkit-scrollbar{display:none}
+.nf-meal-chip{flex:none;border:1px solid var(--line);background:var(--panel2);color:var(--muted);border-radius:999px;padding:7px 13px;font-size:12px;font-weight:650}
+.nf-meal-chip.active{background:var(--accent2);color:var(--accent);border-color:var(--accent)}
+.nf-section{margin:0;padding:14px 14px 6px;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.nf-repeat{width:100%;display:flex;align-items:center;gap:12px;text-align:left;background:var(--accent2);color:var(--text);border:0;border-bottom:1px solid var(--line);padding:14px}
+.nf-repeat>span:nth-child(2){flex:1;min-width:0}
+.nf-repeat b{font-size:13px;font-weight:700}
+.nf-repeat small{display:block;color:var(--muted);font-size:11px;margin-top:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nf-repeat-icon{display:grid;place-items:center;width:34px;height:34px;border-radius:10px;background:var(--panel);color:var(--accent);font-size:17px;flex:none}
+.nf-saved-meals{display:flex;gap:8px;overflow-x:auto;padding:0 14px 12px;scrollbar-width:none}
+.nf-saved-meals::-webkit-scrollbar{display:none}
+.nf-saved-meal{flex:none;max-width:220px;text-align:left;border:1px solid var(--line);background:var(--panel2);color:var(--text);border-radius:12px;padding:10px 12px}
+.nf-saved-meal b{display:block;font-size:12.5px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nf-saved-meal small{display:block;color:var(--muted);font-size:11px;margin-top:3px}
+.diary-meal-actions{flex-wrap:wrap;justify-content:flex-end}
