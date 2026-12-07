@@ -79,12 +79,14 @@ object StateStore {
         if (_state.value != null) return
         val json = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("state", null) ?: return
         _state.value = parseWearState(json)
+        try { RestAlarm.sync(context, _state.value) } catch (_: Exception) { }
     }
 
     fun update(context: Context, json: String) {
         val parsed = parseWearState(json) ?: return
         _state.value = parsed
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("state", json).apply()
+        try { RestAlarm.sync(context, parsed) } catch (_: Exception) { }
         try { TileService.getUpdater(context).requestUpdate(RecompTileService::class.java) } catch (_: Exception) { }
     }
 }

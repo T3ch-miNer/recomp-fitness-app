@@ -67,6 +67,7 @@ class MainActivity : ComponentActivity() {
     private val permission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
         if (ok) startHeart()
     }
+    private val notifyPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
     private val dataListener = DataClient.OnDataChangedListener { events ->
         for (event in events) {
             if (event.type == DataEvent.TYPE_CHANGED && event.dataItem.uri.path == "/recomp/state") {
@@ -78,6 +79,9 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         StateStore.load(this)
+        if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            notifyPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
         setContent {
             val state by StateStore.state.collectAsState()
             val active = state?.workout != null
@@ -161,7 +165,8 @@ fun RecompWatch(state: WearState?, bpm: Int, act: (String, Int?, Int?) -> Unit) 
             when {
                 w == null -> IdleScreen(state?.today)
                 w.rest != null -> TimerScreen("Rest", w.rest, accent, w.current?.let { "Next: ${it.name}" } ?: "",
-                    first = "+15 s" to { act("rest-plus", null, null) }, second = "Skip" to { act("rest-skip", null, null) })
+                    first = "+30 s" to { act("rest-plus-30", null, null) }, second = "Skip" to { act("rest-skip", null, null) },
+                    detail = w.current?.let { listOf(it.progress, it.detail).filter { s -> s.isNotEmpty() }.joinToString(" · ") } ?: "")
                 w.hold != null -> TimerScreen("Hold", w.hold, Mint, w.current?.name ?: "",
                     first = null, second = "Stop" to { act("hold-stop", null, null) })
                 else -> WorkoutScreen(w, bpm, act)
@@ -232,6 +237,7 @@ private fun WorkoutScreen(w: Workout, bpm: Int, act: (String, Int?, Int?) -> Uni
 private fun TimerScreen(
     label: String, timer: WatchTimer, color: Color, caption: String,
     first: Pair<String, () -> Unit>?, second: Pair<String, () -> Unit>,
+    detail: String = "",
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
@@ -239,7 +245,7 @@ private fun TimerScreen(
     LaunchedEffect(timer.endsAt, timer.paused) {
         while (true) {
             now = System.currentTimeMillis()
-            if (!timer.paused && timer.leftMs(now) <= 0L && buzzed == 0) { buzzed = 1; buzz(context) }
+            if (!timer.paused && timer.leftMs(now) <= 0L && buzzed == 0) { buzzed = 1; RestAlarm.buzzOnce(context, timer.endsAt) }
             delay(250)
         }
     }
@@ -252,6 +258,7 @@ private fun TimerScreen(
             Text(label.uppercase(), fontSize = 12.sp, color = Color(0xFFB8B8C8), letterSpacing = 1.5.sp)
             Text(clock(timer.leftMs(now)), fontSize = 40.sp, fontWeight = FontWeight.Bold)
             if (caption.isNotEmpty()) Text(caption, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 28.dp))
+            if (detail.isNotEmpty()) Text(detail, fontSize = 11.sp, color = Color(0xFFB8B8C8), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 30.dp))
             Spacer(Modifier.height(6.dp))
             Row(horizontalArrangement = Arrangement.Center) {
                 if (first != null) {
