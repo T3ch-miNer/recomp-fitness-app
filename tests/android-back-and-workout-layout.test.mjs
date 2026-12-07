@@ -40,7 +40,10 @@ test('the APK registers one Back handler with an exit prompt; the website keeps 
  assert.match(app,/nativeApp\.addListener\('backButton'/);
  assert.match(app,/title:'Exit Recomp\?',approveLabel:'Yes, exit',cancelLabel:'No'/);
  assert.match(app,/exitApp/);
- assert.match(app,/if\(!nativeBack\)\{\n pageHistory=createPageHistory/);
+ assert.match(app,/if\(!nativeBack\)\{[\s\S]{0,600}pageHistory=createPageHistory/);
+ // Website Back inside a Settings category returns to the Settings menu.
+ assert.match(app,/recompSettingsPage:settingsPage/);
+ assert.match(app,/tab!=='settings'\|\|!settingsPage\|\|event\.state\?\.recompSettingsPage/);
  assert.ok(JSON.parse(read('package.json')).dependencies['@capacitor/app']);
  assert.match(read('confirmation-dialog.js'),/cancelLabel='Cancel'/);
 });

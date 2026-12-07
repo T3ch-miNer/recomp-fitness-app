@@ -399,9 +399,9 @@ function launchPersonalJourney(){
 }
 function personalPromptControls(){
  const profile=state.fitnessProfile;
- return `<div class="card stack"><b>Personalised GPT routine</b>
- <p class="hint">Profile: ${profile?'Saved on this device':'Not completed'}. Your GPT account is separate; Recomp never sends this prompt automatically.</p>
- <div class="row wrap"><button class="btn" data-action="fitness-profile">${profile?'Edit fitness profile':'Complete fitness profile'}</button>
+ return `<div class="card stack gpt-routine-card"><div class="gpt-routine-head"><b>Personalised GPT routine</b><span class="pill">${profile?'Profile saved':'Profile not set'}</span></div>
+ <p class="hint">Build a plan with your own GPT account. Recomp never sends anything for you, you copy the prompt yourself.</p>
+ <div class="row wrap gpt-routine-actions"><button class="btn" data-action="fitness-profile">${profile?'Edit fitness profile':'Complete fitness profile'}</button>
  ${profile?'<button class="btn primary" data-action="copy-personal-prompt">Copy GPT planning prompt</button>':''}
  <button class="btn" data-action="personal-plan-upload">Import GPT JSON plan</button></div>
  ${Array.isArray(state.personalMeals)&&state.personalMeals.length?`<p class="hint">${state.personalMeals.length} meal suggestions saved from your imported plan (not added to diary).</p>`:''}
@@ -1687,8 +1687,8 @@ async function handleAction(el,event){const a=el.dataset.action;if(a==='close-mo
  case 'tab':setTab(el.dataset.tab);break;
  case 'settings':setTab('settings');break;
  case 'settings-home':setTab('home');break;
- case 'settings-page':settingsPage=el.dataset.page;window.scrollTo({top:0,behavior:'instant'});render();break;
- case 'settings-menu':settingsPage=null;window.scrollTo({top:0,behavior:'instant'});render();break;
+ case 'settings-page':settingsPage=el.dataset.page;if(!nativeBack)try{history.pushState({...history.state,recompSettingsPage:settingsPage},'');}catch{}window.scrollTo({top:0,behavior:'instant'});render();break;
+ case 'settings-menu':if(!nativeBack&&history.state?.recompSettingsPage){history.back();break;}settingsPage=null;window.scrollTo({top:0,behavior:'instant'});render();break;
  case 'you-sync-steps':await syncNativeActivity();break;
  case 'you-usage-settings':await openUsageSettings();notify('Enable Usage Access for Recomp, return here, then tap Refresh usage.');break;
  case 'reminder-prompt-skip':modal=null;render();notify('You can turn on reminders later in Settings.');setTimeout(()=>maybeShowDailyTaskPrompt(),400);break;
@@ -2575,6 +2575,12 @@ async function init(){try{
  // to Home from Settings instead of closing the app. Workout Back keeps its
  // own independent history sentinel for minimising active sessions.
  if(!nativeBack){
+ // Website Back inside Settings: a category page returns to the Settings menu.
+ // Registered before page history so it sees the event first.
+ window.addEventListener('popstate',event=>{
+  if(!state||tab!=='settings'||!settingsPage||event.state?.recompSettingsPage)return;
+  settingsPage=null;window.scrollTo({top:0,behavior:'instant'});render();
+ });
  pageHistory=createPageHistory({
   history:window.history,
   subscribe:(name,callback)=>window.addEventListener(name,callback),
