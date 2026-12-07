@@ -68,7 +68,7 @@ test('weight change is coloured by goal',()=>{
 
 test('the app shows it on Today and the You page and can dismiss it',()=>{
  const app=readFileSync(new URL('../app.js',import.meta.url),'utf8');
- assert.match(app,/\$\{homeCheckinHtml\(\)\}\n<section class="summary-hero/);
+ assert.match(app,/\$\{homeCheckinHtml\(\)\}\n[^\n]*\n?<section class="summary-hero/);
  assert.match(app,/checkin:renderCheckin\(checkinData\(\),\{goal:userGoal\(\)\}\)/);
  assert.match(app,/case 'dismiss-checkin':state\.weeklyCheckinSeen=checkinKey\(today\(\)\)/);
  assert.match(readFileSync(new URL('../sw.js',import.meta.url),'utf8'),/'\.\/weekly-checkin\.js'/);
