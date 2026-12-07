@@ -73,6 +73,12 @@ jobs:
         run: |
           chmod +x ./gradlew
           ./gradlew :app:assembleDebug :wear:assembleDebug --no-daemon --stacktrace
+      - name: Sign both APKs with the fixed Recomp key
+        run: |
+          SIGNER="$ANDROID_HOME/build-tools/36.0.0/apksigner"
+          for APK in android/app/build/outputs/apk/debug/app-debug.apk android/wear/build/outputs/apk/debug/wear-debug.apk; do
+            "$SIGNER" sign --ks android-signing/recomp-debug.keystore --ks-pass pass:android --key-pass pass:android --ks-key-alias androiddebugkey "$APK"
+          done
       - name: Verify side-by-side beta application ID
         run: |
           "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging android/app/build/outputs/apk/debug/app-debug.apk | grep -F "package: name='com.t3chminer.recomp.beta'"
