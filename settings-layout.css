@@ -166,3 +166,13 @@
 .gpt-routine-card .hint{margin:0;line-height:1.5}
 .gpt-routine-actions{gap:9px}
 @media(max-width:520px){.gpt-routine-actions{display:grid;grid-template-columns:1fr}.gpt-routine-actions .btn{width:100%;white-space:normal;min-height:44px}}
+/* v3.22 automatic backups */
+.auto-backup-card{display:grid;gap:12px}
+.auto-backup-card p{margin:0;line-height:1.5}
+.auto-backup-grid{display:grid;gap:6px}
+.auto-backup-grid .label{margin:0}
+.auto-backup-status{display:flex;justify-content:space-between;gap:10px;padding:10px 12px;border-radius:12px;background:var(--panel2);font-size:12.5px}
+.auto-backup-status span{color:var(--muted)}
+.backup-nudge{gap:12px;margin-bottom:14px;border-color:var(--accent)}
+.backup-nudge>div:first-child{min-width:0}
+@media(max-width:420px){.backup-nudge{flex-wrap:wrap}.backup-nudge>.row{margin-left:auto}}

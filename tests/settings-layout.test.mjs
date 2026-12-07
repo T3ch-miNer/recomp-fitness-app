@@ -17,7 +17,7 @@ const getView=new Function(
  'isClerkDevelopmentMode','getClerkKey','escapeHtml','themeChoice',
  'nativeHealthAvailable','localStorage','dateDisplay','goalDraft','settingsCloudOpen','onlineStatus','onlineCatalog','onlineError','onlineBusy','clerkSignInError','clerkSignInBusy',
  'reminderSummary','renderReminderSettings','nativeRemindersAvailable','exactAlarm','num','backupAge','nativeFileSharing','paletteById','paletteSettingsHtml','paletteChoice',
- 'KIT','defaultPlaces','activeKit','missingKit','ART_CREDIT','exercisePicture',
+ 'KIT','defaultPlaces','activeKit','missingKit','ART_CREDIT','exercisePicture','autoBackupCardHtml',
  app.slice(begin,end)+'\nreturn {settingsView,setPage:p=>{settingsPage=p;},pages:SETTINGS_PAGES};'
 );
 function build({signedIn=true,draft=null,advanced=false}={}){
@@ -31,7 +31,7 @@ function build({signedIn=true,draft=null,advanced=false}={}){
  s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),
  ()=>'system',()=>false,{getItem:()=>null},()=>'',draft,advanced,'Connected',{foods:[],workouts:[],exercises:[]},'',false,'',false,
  reminderSummary,renderReminderSettings,()=>false,'granted',x=>Math.round(Number(x)||0).toLocaleString('en-GB'),backupAge,()=>false,paletteById,paletteSettingsHtml,()=>normalisePalette(undefined),
- KIT,defaultPlaces,activeKit,missingKit,ART_CREDIT,()=>''
+ KIT,defaultPlaces,activeKit,missingKit,ART_CREDIT,()=>'',()=>''
  );
  return client;
 }
@@ -82,7 +82,7 @@ test('responsive stylesheet is loaded and cached with the same release',()=>{
  assert.match(css,/\.settings-targets-card \.field-row/);
  assert.match(css,/@media\(max-width:760px\)/);
  assert.match(css,/\.settings-advanced-summary:focus-visible/);
- assert.match(htmlPage,/settings-layout\.css\?v=3\.20\.1/);
+ assert.match(htmlPage,/settings-layout\.css\?v=3\.22/);
  assert.match(css,/\.settings-menu-row\{/);
  assert.match(sw,/settings-layout\.css/);
  assert.ok(sw.includes(CACHE));

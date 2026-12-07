@@ -11,6 +11,7 @@ import {KIT,defaultPlaces,activeKit,missingKit,kitAlternatives} from './equipmen
 import {createWearSync,buildWearState,addHeartRate,heartRateSummary,liveHeartRate} from './wear-bridge.js';
 import {createWorkoutBackGuard} from './workout-back.js';
 import {createPageHistory} from './page-history.js';
+import {autoBackupSettings,autoBackupDue,writeAutoBackup,FREQUENCIES} from './auto-backup.js';
 import {recentFoods,sameAsYesterday,copyEntry,suggestFoods,makeSavedMeal,savedMealTotals} from './food-shortcuts.js';
 import {getGiantGroups,isRoundDone,pickGiantCursor,nextIncompleteStep} from './giant-sets.js';
 import {renderGiantSetView,holdSecondsFor,holdRemainingMs} from './giant-set-view.js';
@@ -603,6 +604,7 @@ function homeView(){const nutr=nutritionTotals(),act=activityToday(),w=waterSum(
 ${heading(greeting(new Date().getHours(),viewerName),new Date().toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'}))}
 <div class="dashboard-intro" role="text" aria-label="${escapeHtml(dayQuip({nutr,w,act,checked,totalTasks:todaysTasks().length}))}"><span class="orbit-dot" aria-hidden="true"></span><span data-motion-motivation aria-hidden="true">${escapeHtml(dayQuip({nutr,w,act,checked,totalTasks:todaysTasks().length}))}</span></div>
 ${homeCheckinHtml()}
+${webBackupDue()?`<div class="card row space backup-nudge"><div><b>Time for your ${autoBackupSettings(state.autoBackup).frequency==='daily'?'daily':'weekly'} backup</b><div class="small muted">${escapeHtml(backupAge(state.lastExportAt).text)}. Your records only live in this browser.</div></div><div class="row gap-4"><button class="btn ghost" data-action="backup-nudge-dismiss" aria-label="Remind me tomorrow">Later</button><button class="btn primary" data-action="export-backup">Back up</button></div></div>`:''}
 <section class="summary-hero hero-rings foil-tint" aria-label="Today's rings"><div class="rings-wrap">${ringSvg([{pct:n(nutr.calories)/n(state.goals.calories,1),cls:'fuel',r:90},{pct:n(nutr.protein)/n(state.goals.protein,1),cls:'protein',r:75},{pct:w/n(state.goals.water,1),cls:'water',r:60}])}<div class="rings-center"><span class="rings-num">${num(Math.max(0,state.goals.calories-nutr.calories))}</span><span class="rings-label">kcal left</span></div></div><div class="rings-legend"><div class="legend-row" style="--c:var(--c-fuel)"><i></i><span>Fuel</span><b>${num(nutr.calories)}<small>/ ${num(state.goals.calories)}</small></b></div><div class="legend-row" style="--c:var(--c-protein)"><i></i><span>Protein</span><b>${num(nutr.protein)}<small>/ ${num(state.goals.protein)} g</small></b></div><div class="legend-row" style="--c:var(--c-water)"><i></i><span>Water</span><b>${num(w)}<small>/ ${num(state.goals.water)} ml</small></b></div></div></section>
 <div class="metric-grid">${metric('Protein',nutr.protein,state.goals.protein,'g','protein','',nutr.protein>=state.goals.protein?'Gains secured':'Feed the gains')}${metric('Steps',act.steps,state.goals.steps,'','walk','refresh-steps',stepRefresh?'Checking…':'Tap to refresh')}${metric('Calories burnt',act.activeCalories,null,'kcal','flame','metric-active',act.activeCalories?'Tap to update':'Go on, break a sweat ↗')}${metric('Water',w,state.goals.water,'ml','water','metric-water',`Tap for +${num(waterAmount)} ml`)}</div>
 ${stepRefreshInfo?`<div class="connection-note">${svg('info','tiny-icon')} <span><b>Health Connect is not available in this browser.</b> You can still enter steps and calories manually.</span><button class="btn ghost" data-action="activity">Edit</button></div>`:''}
@@ -937,6 +939,7 @@ ${state.fitnessMode==='advanced'?personalPromptControls():''}
 <div class="section-head"><h2 class="section-title">Rest timer alert</h2></div><div class="card settings-notifications-card"><p class="small muted">When rest ends, Recomp plays a chime and vibrates while the app is open.</p><button class="btn" data-action="test-chime">${svg('volume','tiny-icon')} Test chime</button> <button class="btn" data-action="notification-permission">${svg('bell','tiny-icon')} Allow notifications</button></div>
 </section>`,
   data:`<section id="settings-data" class="settings-section settings-page-body"><div class="card move-phone-card"><h3>Moving to a new phone or from the website?</h3><ol><li>Here, tap <b>Export backup</b> and save the file to Drive, Files or email.</li><li>Install Recomp on the new phone and open it.</li><li>On the welcome screen, tap <b>Restore a backup</b> and pick that file. Your workouts, food, weigh-ins, photos, notes, habits and theme come across, and you carry on where you left off.</li></ol><button class="btn primary block" data-action="export-backup">${svg('download','tiny-icon')} Export backup now</button></div>
+${autoBackupCardHtml()}
 <div class="card online-catalogue-settings">
  <div class="row space"><b>Online food &amp; workout catalogue</b><span class="pill">${escapeHtml(onlineStatus)}</span></div>
  <p class="small muted">${onlineCatalog.foods.length} online foods · ${onlineCatalog.workouts.length} workout plans · ${onlineCatalog.exercises.length} exercises</p>
@@ -1629,11 +1632,56 @@ async function loadPhotoUrls(){for(const p of state.photos){if(photoUrls.has(p.i
 function makePhotoJpeg(file){return new Promise((resolve,reject)=>{const img=new Image(),url=URL.createObjectURL(file);img.onload=()=>{try{const scale=Math.min(1,1400/Math.max(img.width,img.height));const canvas=document.createElement('canvas');canvas.width=Math.round(img.width*scale);canvas.height=Math.round(img.height*scale);canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height);canvas.toBlob(blob=>{URL.revokeObjectURL(url);blob?resolve(blob):reject(new Error('Could not process photo'));},'image/jpeg',.82);}catch(e){URL.revokeObjectURL(url);reject(e);}};img.onerror=()=>{URL.revokeObjectURL(url);reject(new Error('Unsupported photo format'));};img.src=url;});}
 async function download(name,blob){const url=URL.createObjectURL(blob),anchor=document.createElement('a');anchor.href=url;anchor.download=name;document.body.append(anchor);anchor.click();anchor.remove();setTimeout(()=>URL.revokeObjectURL(url),15000);}
 function toDataUrl(blob){return new Promise((res,rej)=>{let reader=new FileReader();reader.onload=()=>res(reader.result);reader.onerror=()=>rej(reader.error);reader.readAsDataURL(blob);});}
+async function backupText(){
+ const photos=[];for(const p of state.photos){const blob=await getPhoto(p.id);if(blob)photos.push({id:p.id,date:p.date,view:p.view,data:await toDataUrl(blob)});}
+ return JSON.stringify(buildBackup(state,{photos,youLocal:getYouRaw(),settings:readPortableSettings()}));
+}
+const nativeFilesystem=()=>window.Capacitor?.isNativePlatform?.()?window.Capacitor?.Plugins?.Filesystem:null;
+let autoBackupRunning=false;
+// APK: write a backup to Documents/Recomp without asking. Quiet unless it fails
+// on a manual run. The website can't save silently, so it only reminds.
+async function runAutoBackup({manual=false}={}){
+ const fs=nativeFilesystem();
+ if(!fs||autoBackupRunning)return false;
+ const cfg=autoBackupSettings(state.autoBackup);
+ if(!manual&&(!cfg.enabled||!hasPersonalData()||!autoBackupDue(state.lastAutoBackupAt,cfg.frequency)))return false;
+ autoBackupRunning=true;
+ try{
+  if(manual)notify('Backing up…');
+  const result=await writeAutoBackup(fs,await backupText(),{keep:cfg.keep});
+  const at=new Date().toISOString();
+  state.lastAutoBackupAt=at;state.lastExportAt=at;state.lastAutoBackupPath=result.path;state.lastAutoBackupError=null;
+  await persist();if(tab==='settings'||tab==='home')render();
+  if(manual)notify(`Backed up to ${result.path}.`);
+  return true;
+ }catch(error){
+  state.lastAutoBackupError=String(error?.message||error).slice(0,160);
+  await persist().catch(()=>{});
+  if(manual)notify('Could not save the backup automatically. Use Export backup instead.');
+  console.warn('Automatic backup failed:',error);
+  return false;
+ }finally{autoBackupRunning=false;}
+}
+function webBackupDue(){
+ if(nativeFilesystem())return false;
+ const cfg=autoBackupSettings(state.autoBackup);
+ return cfg.enabled&&hasPersonalData()&&autoBackupDue(state.lastExportAt,cfg.frequency)&&state.backupNudgeDismissed!==today();
+}
+function autoBackupCardHtml(){
+ const cfg=autoBackupSettings(state.autoBackup),native=Boolean(nativeFilesystem());
+ const last=native?state.lastAutoBackupAt:state.lastExportAt;
+ const when=last?new Date(last).toLocaleString('en-GB',{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'Not yet';
+ const where=native?`Saved to <b>${escapeHtml(state.lastAutoBackupPath?state.lastAutoBackupPath.replace(/\/[^/]*$/,''):'Documents/Recomp')}</b> on this phone. The newest ${cfg.keep} copies are kept, and they stay even if you uninstall Recomp.`:'Browsers can’t save files on their own, so Recomp reminds you on the Home screen when a backup is due. One tap downloads it.';
+ return `<div class="card auto-backup-card"><div class="row space"><b>Automatic backups</b><button type="button" class="you-toggle ${cfg.enabled?'is-on':''}" data-action="auto-backup-toggle" role="switch" aria-checked="${cfg.enabled}" aria-label="Automatic backups"><span></span></button></div>
+ <p class="small muted">${where}</p>
+ <div class="auto-backup-grid"><label class="label" for="auto-backup-frequency">How often</label><select id="auto-backup-frequency" class="input" data-change="auto-backup-frequency" ${cfg.enabled?'':'disabled'}>${Object.keys(FREQUENCIES).map(k=>`<option value="${k}" ${k===cfg.frequency?'selected':''}>${k==='daily'?'Every day':'Every week'}</option>`).join('')}</select></div>
+ <div class="auto-backup-status"><span>Last backup</span><b>${escapeHtml(when)}</b></div>
+ ${state.lastAutoBackupError&&native?`<p class="hint warning" role="status">Last try failed: ${escapeHtml(state.lastAutoBackupError)}</p>`:''}
+ <button class="btn block" data-action="${native?'auto-backup-now':'export-backup'}">${svg('download','tiny-icon')} Back up now</button></div>`;
+}
 async function exportData(){
  notify('Preparing your backup…');
- const photos=[];for(const p of state.photos){const blob=await getPhoto(p.id);if(blob)photos.push({id:p.id,date:p.date,view:p.view,data:await toDataUrl(blob)});}
- const backup=buildBackup(state,{photos,youLocal:getYouRaw(),settings:readPortableSettings()});
- const result=await saveTextFiles([{name:`recomp-backup-${today()}.json`,text:JSON.stringify(backup),mime:'application/json'}]);
+ const result=await saveTextFiles([{name:`recomp-backup-${today()}.json`,text:await backupText(),mime:'application/json'}]);
  if(result==='cancelled'){notify('Backup not saved.');return;}
  state.lastExportAt=new Date().toISOString();await persist();render();
  notify(result==='shared'?'Backup ready. Save it somewhere private, like Drive or Files.':'Backup downloaded. Keep it somewhere private.');
@@ -2055,6 +2103,9 @@ async function handleAction(el,event){const a=el.dataset.action;if(a==='close-mo
   notify(result.deleted?'Cloud backup and linked photos deleted.':'No cloud backup was found.');break;
  }
 case 'export-backup':await exportData();break;
+ case 'auto-backup-toggle':{const cfg=autoBackupSettings(state.autoBackup);state.autoBackup={...cfg,enabled:!cfg.enabled};await persist();render();notify(cfg.enabled?'Automatic backups off.':'Automatic backups on.');if(!cfg.enabled)runAutoBackup().catch(console.warn);break;}
+ case 'auto-backup-now':await runAutoBackup({manual:true});break;
+ case 'backup-nudge-dismiss':state.backupNudgeDismissed=today();await persist();render();break;
  case 'export-csv':await exportCsv();break;
  case 'import-backup':$('#import-file')?.click();break;
  case 'import-workouts':$('#import-workouts-file')?.click();break;
@@ -2302,6 +2353,7 @@ document.addEventListener('change',async event=>{
  }
 });
 document.addEventListener('change',async event=>{const el=event.target;
+if(el.matches?.('[data-change="auto-backup-frequency"]')){state.autoBackup={...autoBackupSettings(state.autoBackup),frequency:el.value};await persist();render();notify(el.value==='daily'?'Backing up every day.':'Backing up every week.');runAutoBackup().catch(console.warn);return;}
 if(el.name==='palette'&&el.closest?.('.palette-picker')){
  state.preferences??={haptics:true,waterSound:true};
  state.preferences.palette=normalisePalette(el.value);
@@ -2657,6 +2709,8 @@ async function init(){try{
  }
  if(!reducedMotion()){const first=document.querySelector('.main');first?.classList.add('page-enter');setTimeout(()=>first?.classList.remove('page-enter'),1600);}
  loadPhotoUrls().then(()=>{if(tab==='body'&&bodyPanel==='photos')render();}).catch(err=>console.warn('Photos can be opened later:',err));
+ // Quiet automatic backup on the APK, a few seconds after opening.
+ window.setTimeout(()=>{runAutoBackup().catch(console.warn);},4000);
 window.matchMedia?.('(prefers-color-scheme: dark)')?.addEventListener?.('change',()=>{if(themeChoice()==='system'){applyTheme();render();}});
 if('serviceWorker' in navigator && location.protocol!=='file:' && !globalThis.Capacitor?.isNativePlatform?.()){
   const previouslyControlled=Boolean(navigator.serviceWorker.controller);
