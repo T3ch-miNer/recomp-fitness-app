@@ -4,8 +4,9 @@ import {readFileSync} from 'node:fs';
 
 const foodSource=readFileSync(new URL('../food-db.js',import.meta.url),'utf8');
 const variationSource=readFileSync(new URL('../recipe-variations.js',import.meta.url),'utf8');
+const basicUrl='data:text/javascript;base64,'+Buffer.from(readFileSync(new URL('../basic-foods.js',import.meta.url),'utf8')).toString('base64');
 const variationUrl='data:text/javascript;base64,'+Buffer.from(variationSource).toString('base64');
-const foodUrl='data:text/javascript;base64,'+Buffer.from(foodSource.replace("from './recipe-variations.js'","from '"+variationUrl+"'")).toString('base64');
+const foodUrl='data:text/javascript;base64,'+Buffer.from(foodSource.replace("from './recipe-variations.js'","from '"+variationUrl+"'").replace("from './basic-foods.js'","from '"+basicUrl+"'")).toString('base64');
 const estimateSource=readFileSync(new URL('../recipe-estimates.js',import.meta.url),'utf8');
 const estimateUrl='data:text/javascript;base64,'+Buffer.from(estimateSource.replace("from './food-db.js'","from '"+foodUrl+"'")).toString('base64');
 const {estimateBatchNutrition}=await import(estimateUrl);

@@ -1,4 +1,6 @@
-import {FOOD_ITEMS,nutrientsForGrams} from './food-db.js';
+import {FOOD_ITEMS as ALL_FOOD_ITEMS,nutrientsForGrams} from './food-db.js';
+// Basics have no ingredient list, so they can't become editable recipes.
+const FOOD_ITEMS=ALL_FOOD_ITEMS.filter(food=>Array.isArray(food.ingredients)&&food.ingredients.length);
 import {estimateBatchNutrition} from './recipe-estimates.js';
 import {confirmStandalone,showCopyPanel} from './confirmation-dialog.js';
 import {recipeCollection,filterCollection,recipeFromCollection,COLLECTION_TAGS,COLLECTION_REGIONS,FEATURED_CUISINES,MEALS} from './recipe-collection.js';
