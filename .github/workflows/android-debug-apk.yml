@@ -26,7 +26,7 @@ permissions:
 
 jobs:
   build-debug-apk:
-    name: Build Android debug APK (no signing secrets)
+    name: Build Android debug APK (fixed debug key)
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
@@ -64,6 +64,10 @@ jobs:
           npx cap sync android
       - name: Add Android Health Connect and usage plugins
         run: python3 scripts/integrate-android-native.py
+      - name: Use the fixed Recomp debug signing key
+        run: |
+          mkdir -p ~/.android
+          cp android-signing/recomp-debug.keystore ~/.android/debug.keystore
       - name: Build APK
         working-directory: android
         run: |
@@ -84,6 +88,8 @@ jobs:
           WEAR_CERT=$("$SIGNER" verify --print-certs "$WEAR" | grep -m1 "SHA-256" | awk '{print $NF}')
           echo "::notice title=Signing key::phone ${PHONE_CERT:0:16} watch ${WEAR_CERT:0:16}"
           [ "$PHONE_CERT" = "$WEAR_CERT" ] || { echo "::error::Phone and watch APKs are signed differently and cannot pair"; exit 1; }
+          EXPECTED=$(keytool -list -v -keystore android-signing/recomp-debug.keystore -storepass android | grep -m1 "SHA256:" | awk '{print $NF}' | tr -d ':' | tr 'A-F' 'a-f')
+          [ "$PHONE_CERT" = "$EXPECTED" ] || { echo "::error::APK is not signed with the fixed Recomp key"; exit 1; }
       - name: Report APK details
         run: |
           APK=android/app/build/outputs/apk/debug/app-debug.apk

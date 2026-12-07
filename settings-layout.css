@@ -159,3 +159,10 @@
 .backup-status b{font-size:14px}
 .backup-status span{font-size:12px;color:var(--muted);line-height:1.4}
 .backup-status.due{background:color-mix(in srgb,var(--yellow) 12%,transparent);border-color:color-mix(in srgb,var(--yellow) 40%,transparent)}
+/* v3.20.1: wrapping rows never push a card wider than the screen */
+.row.wrap{flex-wrap:wrap}
+.stack>*{min-width:0}
+.gpt-routine-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.gpt-routine-card .hint{margin:0;line-height:1.5}
+.gpt-routine-actions{gap:9px}
+@media(max-width:520px){.gpt-routine-actions{display:grid;grid-template-columns:1fr}.gpt-routine-actions .btn{width:100%;white-space:normal;min-height:44px}}
