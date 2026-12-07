@@ -75,3 +75,19 @@ test('screens and native widget are wired in',()=>{
  for(const f of ['layout/recomp_widget_today.xml','xml/recomp_widget_today_info.xml','drawable/recomp_widget_bg.xml'])assert.ok(existsSync(new URL('../android-widget/res/'+f,import.meta.url)),f);
  const sw=read('sw.js');for(const f of ['exercise-art.js','training-insights.js','workout-import.js','equipment.js'])assert.ok(sw.includes(`'./${f}'`),f);
 });
+
+test('v3.19.1 backups carry device settings and a fresh phone can restore from the welcome screen',async()=>{
+ const {buildBackup,readBackup,readPortableSettings,writePortableSettings,PORTABLE_SETTINGS}=await import('../backup.js');
+ const store=new Map([['recomp-palette','blossom'],['recomp-photo-ai-endpoint-v1','https://x.example/scan'],['recomp-cloud-session','secret']]);
+ const storage={getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v)};
+ const settings=readPortableSettings(storage);
+ assert.deepEqual(settings,{'recomp-palette':'blossom','recomp-photo-ai-endpoint-v1':'https://x.example/scan'});
+ assert.ok(!PORTABLE_SETTINGS.includes('recomp-cloud-session'));
+ const b=readBackup(JSON.stringify(buildBackup({goals:{},food:[],templates:[]},{settings})));
+ const fresh=new Map(),fs={getItem:k=>fresh.get(k)??null,setItem:(k,v)=>fresh.set(k,v)};
+ assert.equal(writePortableSettings(b.settings,fs),2);assert.equal(fresh.get('recomp-palette'),'blossom');
+ const app=read('app.js'),fr=read('first-run.js');
+ assert.match(app,/settings:readPortableSettings\(\)/);assert.match(app,/writePortableSettings\(backup\.settings\)/);
+ assert.match(app,/localStorage\.setItem\(FIRST_RUN_KEY,'restored'\)/);assert.match(app,/onRestore:async file=>/);
+ assert.match(fr,/Restore a backup/);assert.match(app,/Moving to a new phone or from the website\?/);
+});

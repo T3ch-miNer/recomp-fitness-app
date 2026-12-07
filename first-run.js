@@ -6,7 +6,7 @@ export function shouldOfferFirstRun({hasSavedState=false,hasChoice=false,hasSess
  return !hasSavedState && !hasChoice && !hasSession && !hasOAuthCallback;
 }
 
-export function showFirstRunWelcome({onGuest,onGoogle,googleEnabled=true,developmentMode=false}){
+export function showFirstRunWelcome({onGuest,onGoogle,onRestore=null,googleEnabled=true,developmentMode=false}){
  if(document.getElementById('recomp-first-run'))return;
  if(typeof onGuest!=='function'||typeof onGoogle!=='function')throw new Error('First-run actions are required.');
  const overlay=document.createElement('div');
@@ -23,6 +23,7 @@ export function showFirstRunWelcome({onGuest,onGoogle,googleEnabled=true,develop
   </div>
   ${developmentMode&&googleEnabled?'<p class="first-run-dev-note" role="note">Google sign-in is still in testing and doesn\'t back up your data yet.</p>':''}
   ${googleEnabled?'':'<p class="first-run-google-note">Google sign-in is coming later.</p>'}
+  ${onRestore?'<button class="first-run-restore" type="button" data-first-run="restore">Moving from another phone? <b>Restore a backup</b></button><input type="file" id="first-run-restore-file" accept=".json,application/json" hidden/>':''}
   <p class="first-run-error" id="first-run-error" role="status" aria-live="polite" hidden></p>
   ${googleEnabled?'<p class="first-run-privacy">You can connect Google later in Settings.</p>':''}
  </section>`;
@@ -45,6 +46,17 @@ export function showFirstRunWelcome({onGuest,onGoogle,googleEnabled=true,develop
    else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus();}
   }
  });
+ if(typeof onRestore==='function'){
+ const restore=overlay.querySelector('[data-first-run="restore"]'),restoreFile=overlay.querySelector('#first-run-restore-file');
+ restore.addEventListener('click',()=>restoreFile.click());
+ restoreFile.addEventListener('change',async()=>{
+  const file=restoreFile.files?.[0];restoreFile.value='';if(!file)return;
+  error.hidden=true;restore.disabled=true;restore.setAttribute('aria-busy','true');
+  try{if(await onRestore(file))overlay.remove();}
+  catch(err){error.textContent=err?.message||'That backup could not be restored.';error.hidden=false;}
+  finally{restore.disabled=false;restore.removeAttribute('aria-busy');}
+ });
+ }
  google.addEventListener('click',async()=>{
   if(google.disabled)return;
   google.disabled=true;error.hidden=true;google.setAttribute('aria-busy','true');

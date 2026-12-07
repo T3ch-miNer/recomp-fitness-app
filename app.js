@@ -32,7 +32,7 @@ import {loadCachedOnlineCatalogue,refreshOnlineCatalogue,validateOnlineCatalogue
 import {openMealPlanner} from './meal-planner.js';
 import {nativeHealthAvailable,readHealthConnectDay,mergeDailyActivity,describeHealthSources} from './health-connect.js';
 import {renderYouPage,isNativeWellbeingAvailable,getYouData,habitStreak,setYouHabit,addYouHabit,removeYouHabit,readAndroidWellbeingDay,rememberDeviceDay,openUsageSettings,clearDeviceDays,getYouRaw,replaceYouData} from './you-page.js';
-import {buildBackup,readBackup,summariseBackup,describeBackup,workoutsCsv,foodCsv,weightsCsv,saveTextFiles,backupAge,nativeFileSharing} from './backup.js';
+import {buildBackup,readBackup,readPortableSettings,writePortableSettings,summariseBackup,describeBackup,workoutsCsv,foodCsv,weightsCsv,saveTextFiles,backupAge,nativeFileSharing} from './backup.js';
 import {runMotion,refreshMotionClock,motionBundleReady} from './motion-bridge.js';
 import {FIRST_RUN_KEY,shouldOfferFirstRun,showFirstRunWelcome} from './first-run.js';
 import {showFitnessModeSelection,FITNESS_MODES} from './fitness-mode.js';
@@ -933,7 +933,7 @@ ${state.fitnessMode==='advanced'?personalPromptControls():''}
 <div class="section-head"><h2 class="section-title">Feel and sound</h2></div><div class="card stack settings-sound-card"><p class="small muted" style="margin:0">A tiny bit of feedback, just where it matters. Sound plays through your phone’s media volume. Vibration depends on Android and browser support.</p><label class="check-task"><input class="checkbox" type="checkbox" id="enable-haptics" ${state.preferences?.haptics===false?'':'checked'}/> Gentle haptics</label><label class="check-task"><input class="checkbox" type="checkbox" id="enable-water-sound" ${state.preferences?.waterSound===false?'':'checked'}/> Water sound effects</label><label class="check-task"><input class="checkbox" type="checkbox" id="enable-app-sounds" ${state.preferences?.appSounds===false?'':'checked'}/> App sound effects <span class="small muted">· taps, tasks & saves</span></label><div class="row feel-test-actions"><button class="btn" data-action="test-haptics">${svg('check','tiny-icon')} Test haptics</button><button class="btn" data-action="test-water-sound">${svg('volume','tiny-icon')} Test water sound</button><button class="btn" data-action="test-app-sound">${svg('volume','tiny-icon')} Test app sound</button></div></div>
 <div class="section-head"><h2 class="section-title">Rest timer alert</h2></div><div class="card settings-notifications-card"><p class="small muted">When rest ends, Recomp plays a chime and vibrates while the app is open.</p><button class="btn" data-action="test-chime">${svg('volume','tiny-icon')} Test chime</button> <button class="btn" data-action="notification-permission">${svg('bell','tiny-icon')} Allow notifications</button></div>
 </section>`,
-  data:`<section id="settings-data" class="settings-section settings-page-body">
+  data:`<section id="settings-data" class="settings-section settings-page-body"><div class="card move-phone-card"><h3>Moving to a new phone or from the website?</h3><ol><li>Here, tap <b>Export backup</b> and save the file to Drive, Files or email.</li><li>Install Recomp on the new phone and open it.</li><li>On the welcome screen, tap <b>Restore a backup</b> and pick that file. Your workouts, food, weigh-ins, photos, notes, habits and theme come across, and you carry on where you left off.</li></ol><button class="btn primary block" data-action="export-backup">${svg('download','tiny-icon')} Export backup now</button></div>
 <div class="card online-catalogue-settings">
  <div class="row space"><b>Online food &amp; workout catalogue</b><span class="pill">${escapeHtml(onlineStatus)}</span></div>
  <p class="small muted">${onlineCatalog.foods.length} online foods · ${onlineCatalog.workouts.length} workout plans · ${onlineCatalog.exercises.length} exercises</p>
@@ -1622,7 +1622,7 @@ function toDataUrl(blob){return new Promise((res,rej)=>{let reader=new FileReade
 async function exportData(){
  notify('Preparing your backup…');
  const photos=[];for(const p of state.photos){const blob=await getPhoto(p.id);if(blob)photos.push({id:p.id,date:p.date,view:p.view,data:await toDataUrl(blob)});}
- const backup=buildBackup(state,{photos,youLocal:getYouRaw()});
+ const backup=buildBackup(state,{photos,youLocal:getYouRaw(),settings:readPortableSettings()});
  const result=await saveTextFiles([{name:`recomp-backup-${today()}.json`,text:JSON.stringify(backup),mime:'application/json'}]);
  if(result==='cancelled'){notify('Backup not saved.');return;}
  state.lastExportAt=new Date().toISOString();await persist();render();
@@ -1668,9 +1668,14 @@ async function importData(file){
  if(!await confirmInApp(`${summary} Restoring replaces everything saved on this phone now. Export a backup first if you want to keep it.`,{title:'Restore this backup?',approveLabel:'Restore backup'}))return;
  for(const x of backup.photos){const blob=await(await fetch(x.data)).blob();await putPhoto(x.id,blob);}
  if(backup.youLocal)replaceYouData(backup.youLocal);
+ // Carry device settings across and treat this phone as set up, so no welcome or onboarding screens reappear.
+ writePortableSettings(backup.settings);
+ try{if(!localStorage.getItem(FIRST_RUN_KEY))localStorage.setItem(FIRST_RUN_KEY,'restored');}catch{}
+ document.getElementById('recomp-personal-journey')?.remove();
  state={...INITIAL(),...backup.state,dirty:true};await put('state',state);
  for(const url of photoUrls.values())URL.revokeObjectURL(url);photoUrls.clear();await loadPhotoUrls();
- tab='home';state.lastTab='home';settingsPage=null;render();notify('Backup restored.');
+ tab='home';state.lastTab='home';settingsPage=null;render();notify('Backup restored. Carry on where you left off.');
+ return true;
 }
 async function pushCloud(){if(!navigator.onLine)throw new Error('An internet connection is required');const ses=await cloud.usableSession();if(!ses)throw new Error('Sign in with Google first');for(const photo of state.photos){if(photo.cloudPath)continue;const blob=await getPhoto(photo.id);if(!blob)continue;photo.cloudPath=await cloud.uploadPhoto(photo.id,blob);}const syncedAt=new Date().toISOString();await cloud.uploadSnapshot({...state,lastSync:syncedAt,dirty:false});state.lastSync=syncedAt;state.dirty=false;await put('state',state);render();notify('Private cloud backup completed');}
 async function pullCloud(){if(!navigator.onLine)throw new Error('An internet connection is required');const remote=await cloud.downloadSnapshot();if(!remote){notify('No cloud backup found');return;}if(!await confirmInApp('Replace the local data on this device with your cloud backup? Unsynchronised local changes will be lost.',{title:'Replace local data?',approveLabel:'Restore cloud backup'}))return;const replacement=remote.payload;if(!replacement?.goals||!Array.isArray(replacement.photos))throw new Error('Cloud backup has unexpected data');state={...replacement,dirty:false};await put('state',state);for(const url of photoUrls.values())URL.revokeObjectURL(url);photoUrls.clear();await loadPhotoUrls();tab='home';state.lastTab='home';render();notify('Cloud backup restored');}
@@ -2683,6 +2688,7 @@ try{if(new URLSearchParams(location.search).has('code')){await cloud.finishGoogl
    googleEnabled:isClerkLoginAvailable(),
    developmentMode:isClerkDevelopmentMode(),
    onGuest:()=>{try{localStorage.setItem(FIRST_RUN_KEY,'guest');}catch{}queueMicrotask(()=>{maybeShowFitnessMode();maybeShowInitialDailyTargets();});},
+   onRestore:async file=>{try{return Boolean(await importData(file));}catch(err){console.error(err);throw err;}},
    onGoogle:async()=>{
     if(!isClerkLoginAvailable())return 'Clerk sign-in is not configured yet. Continue without signing in for now.';
     await openClerkSignIn();

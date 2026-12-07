@@ -7,10 +7,25 @@ const FORMATS=new Set(['recomp-backup-v1',BACKUP_FORMAT]);
 const num=v=>{const x=Number(v);return Number.isFinite(x)?x:0;};
 const arr=v=>Array.isArray(v)?v:[];
 
-export function buildBackup(state,{photos=[],youLocal=null,now=new Date()}={}){
+// Device settings that live outside the main state but should follow you to a
+// new phone. Sign-in sessions and access tokens are deliberately left out.
+export const PORTABLE_SETTINGS=Object.freeze(['recomp-palette','recomp-photo-ai-endpoint-v1','recomp-auto-sync']);
+export function readPortableSettings(storage=globalThis.localStorage){
+ const out={};
+ for(const k of PORTABLE_SETTINGS){try{const v=storage?.getItem(k);if(v!=null)out[k]=v;}catch{}}
+ return out;
+}
+export function writePortableSettings(settings,storage=globalThis.localStorage){
+ if(!settings||typeof settings!=='object')return 0;
+ let n=0;
+ for(const k of PORTABLE_SETTINGS){const v=settings[k];if(typeof v==='string'&&v.length<2000){try{storage?.setItem(k,v);n++;}catch{}}}
+ return n;
+}
+
+export function buildBackup(state,{photos=[],youLocal=null,settings={},now=new Date()}={}){
  const safe=structuredClone(state);
  delete safe.dirty;
- return {format:BACKUP_FORMAT,exportedAt:now.toISOString(),app:'Recomp',state:safe,photos,youLocal};
+ return {format:BACKUP_FORMAT,exportedAt:now.toISOString(),app:'Recomp',state:safe,photos,youLocal,settings};
 }
 
 // Friendly checks, so a wrong file gets a clear message instead of a crash.
