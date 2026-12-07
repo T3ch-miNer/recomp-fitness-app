@@ -69,3 +69,15 @@ test('native code, manifest and app are wired together',()=>{
  const cam=read('meal-camera.js');assert.doesNotMatch(cam,/Video note|mediaRecorder/i);assert.match(cam,/data-mc="gallery"/);assert.match(cam,/data-mc="flip"/);assert.match(cam,/data-mc="flash"/);
  const sw=read('sw.js');for(const f of ['native-setup.js','native-setup.css','meal-camera.js'])assert.ok(sw.includes(f),f);
 });
+
+test('the watch buzzes at the end of rest even with its screen off, once, and offers Done',()=>{
+ const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
+ const alarm=read('android-wear/src/main/java/com/t3chminer/recomp/wear/RestAlarm.kt');
+ for(const m of ['setExactAndAllowWhileIdle','fun buzzOnce','class RestOverReceiver','class SetDoneReceiver','"complete-set"','current.endsAt != endsAt'])assert.ok(alarm.includes(m),m);
+ assert.match(read('android-wear/src/main/java/com/t3chminer/recomp/wear/WearState.kt'),/RestAlarm\.sync\(context, parsed\)/);
+ const main=read('android-wear/src/main/java/com/t3chminer/recomp/wear/MainActivity.kt');
+ assert.match(main,/RestAlarm\.buzzOnce\(context, timer\.endsAt\)/);assert.match(main,/"\+30 s" to \{ act\("rest-plus-30"/);
+ const manifest=read('android-wear/src/main/AndroidManifest.xml');
+ for(const m of ['RestOverReceiver','SetDoneReceiver','USE_EXACT_ALARM','POST_NOTIFICATIONS'])assert.ok(manifest.includes(m),m);
+ assert.match(read('app.js'),/case 'rest-plus-30'/);
+});

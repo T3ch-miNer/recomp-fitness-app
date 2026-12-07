@@ -1430,6 +1430,7 @@ async function handleWatchMessage(m){
   case 'hold-start':{const e=s.exercises?.[ex];const seconds=holdSecondsFor(e,target);if(!seconds||target?.done)break;s.hold={ex,set,totalSeconds:seconds,endsAt:Date.now()+seconds*1000,remainingMs:seconds*1000,paused:false};s.rest=null;restSheet=false;render();await persist();break;}
   case 'hold-stop':if(s.hold){s.hold=null;render();await persist();}break;
   case 'rest-plus':if(s.rest)timerControl('timer-plus');break;
+  case 'rest-plus-30':if(s.rest){timerControl('timer-plus');timerControl('timer-plus');}break;
   case 'rest-skip':if(s.rest)timerControl('timer-skip');break;
  }
 }
