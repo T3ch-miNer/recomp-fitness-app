@@ -1,4 +1,5 @@
 import {searchFoods,findFood,nutrientsForGrams,FOOD_ITEMS} from './food-db.js';
+import {openMealCamera,cameraSupported} from './meal-camera.js';
 import {DEFAULT_PHOTO_AI_ENDPOINT,savePhotoAiEndpoint,getPhotoAiEndpoint,getPhotoAiSessionToken,getPhotoAiSavedAccessToken,rememberPhotoAiSessionToken,savePhotoAiDeviceToken,forgetPhotoAiDeviceToken,scanPhotoWithWorker,checkPhotoAiConnection,explainPhotoAiFailure,buildAiDishDiaryEntry} from './photo-ai.js';
 
 // One focused food-logging flow for Recomp. Local-only photos, free offline recipes,
@@ -83,7 +84,7 @@ export function openNutrition({mode='home',meal,save,manual,notify,lookupProduct
  }
  function photoChoose(){return `<div class="nf-photo-lead"><span class="nf-photo-illustration" aria-hidden="true">${ico('photo')}</span><h3>Log a meal from a photo</h3><p>Choose a photo and Hugging Face will identify the whole dish automatically. Review the estimate before adding it to your diary.</p></div>
  <div class="nf-photo-pickers"><button type="button" class="nf-photo-pick" data-nf="gallery"><span>${ico('photo')}</span><b>Choose from gallery</b></button><button type="button" class="nf-photo-pick" data-nf="take"><span>${ico('camera')}</span><b>Take photo</b></button></div>
- <p class="nf-muted-note">Choosing a photo automatically sends a resized copy through your private Worker to Hugging Face if scanner access has been set up. This may use paid inference credits. If access is not set up, you'll be prompted once. Nothing is added to your food diary until you approve it.</p>`;}
+ ${notice?`<p class="nf-status" role="status">${esc(notice)}</p>`:''}<p class="nf-muted-note">If AI scanning is set up, a resized copy goes through your private Worker to Hugging Face. Nothing is logged until you approve it.</p>`;}
  function photoTotals(){let t=Object.fromEntries(nutrients.map(k=>[k,0]));for(const entry of photoFoods){const food=findFood(entry.id);if(!food||!(Number(entry.grams)>0))continue;try{const a=amount(food,entry.grams);nutrients.forEach(k=>t[k]+=a[k]);}catch{}}return `<div class="nf-macros"><div class="nf-kcal"><span>Estimated meal total</span><strong>${fmt(t.calories)} <small>kcal</small></strong></div><div class="nf-macro-grid"><span><b>${fmt(t.protein)}g</b><small>Protein</small></span><span><b>${fmt(t.carbs)}g</b><small>Carbs</small></span><span><b>${fmt(t.fat)}g</b><small>Fat</small></span><span><b>${fmt(t.fibre)}g</b><small>Fibre</small></span></div></div>`;}
  function photoReview(){return `<div class="nf-photo-head"><img class="nf-photo-thumb" src="${esc(imageURL)}" alt="Selected food photograph"><div class="nf-photo-summary"><b>${aiScanning?'Analysing your meal':aiMeal?'Dish recognised':'Photo added'}</b><span>${aiScanning?'Hugging Face is estimating nutrition':aiMeal?'Review your dish below':'Check the scan status below'}</span><button class="nf-inline-link" data-nf="change-photo">Change photo</button></div></div>
  <section class="nf-vision-panel" aria-label="Hugging Face automatic photo recognition">
@@ -168,7 +169,21 @@ ${suggestions.length?`<div class="nf-suggestions"><span class="nf-section-label"
   if(advancedWasOpen){const settings=host.querySelector('.nf-ai-advanced');if(settings)settings.open=true;}
   if(sameView){const content=host.querySelector('.nf-content');if(content)content.scrollTop=previousScroll;}
  }
- function go(mode){stopAiScan();stopCamera();page=mode;notice='';aiStatus='idle';aiMessage='';aiIssue='';render();}
+ function go(mode){stopAiScan();stopCamera();page=mode;notice='';aiStatus='idle';aiMessage='';aiIssue='';render();if(mode==='photo'&&photoStep==='choose')launchCamera();}
+ // v3.23: Photo meal opens straight into the in-app camera. The choice
+ // screen stays as the fallback when there's no camera.
+ function launchCamera(){
+  if(!cameraSupported()||disposed)return;
+  const P=globalThis.Capacitor?.isNativePlatform?.()?globalThis.Capacitor?.Plugins?.RecompSystem:null;
+  const recent=P?.recentPhotos?{load:()=>P.recentPhotos({limit:24}),get:id=>P.photoData({id}).then(r=>r.dataUrl),request:()=>P.requestPhotos()}:null;
+  openMealCamera({
+   recent,
+   note:'To name the dish, a resized copy goes through your private Worker to Hugging Face if you’ve set that up. Nothing is logged until you approve it.',
+   onPhoto:file=>{if(!disposed)setImage(file);},
+   onCancel:()=>{if(disposed)return;if(entryPage==='photo')close();else{page='home';render();}},
+   onUnavailable:()=>{if(disposed)return;notice='Camera unavailable. Choose a photo from your gallery instead.';render();}
+  });
+ }
  function back(){stopAiScan();aiStatus='idle';aiMessage='';aiIssue='';if(recognising)stopRecognition();if(page==='home'||(page===entryPage&&!(page==='photo'&&photoStep==='review'))){close();return;}if(page==='portion'){page=priorPage;}else if(page==='photo'&&photoStep==='review'){photoStep='choose';}else page='home';stopCamera();render();}
  function selectFood(item,origin='search'){selected=item;grams=item.defaultGrams||100;priorPage=origin;page='portion';render();}
  function addPhotoFood(id){const food=findFood(id);if(!food)return;if(photoFoods.length>=14){notice='Maximum 14 foods per meal.';render();return;}photoFoods.push({id,grams:food.defaultGrams||100});photoSearchVisible=false;photoQuery='';suggestions=suggestions.filter(f=>f.id!==id);render();}
@@ -394,7 +409,7 @@ ${suggestions.length?`<div class="nf-suggestions"><span class="nf-section-label"
  function validate(){if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||Number.isNaN(Date.parse(date+'T12:00:00')))throw Error('Choose a valid date.');if(!meals.includes(selectedMeal))throw Error('Choose a meal.');}
  async function saveEntries(entries){if(saving||!entries.length)return;saving=true;render();try{await save(entries);close();}catch(err){saving=false;notice=err?.message||'Could not save your food.';render();}}
  async function action(e){const target=e.target.closest('[data-nf]');if(!target)return;const a=target.dataset.nf;e.preventDefault();
-  if(a==='close'){close();return;}if(a==='back'){back();return;}if(a==='go'){go(target.dataset.mode);return;}if(a==='gallery'||a==='take'){host.querySelector(a==='gallery'?'#nf-gallery-input':'#nf-camera-input').click();return;}
+  if(a==='close'){close();return;}if(a==='back'){back();return;}if(a==='go'){go(target.dataset.mode);return;}if(a==='take'&&cameraSupported()){launchCamera();return;}if(a==='gallery'||a==='take'){host.querySelector(a==='gallery'?'#nf-gallery-input':'#nf-camera-input').click();return;}
   if(a==='manual'){close();manual(selectedMeal);return;}if(a==='barcode-image'){host.querySelector('#nf-barcode-image')?.click();return;}
   if(a==='meal-chip'){if(meals.includes(target.dataset.meal)){selectedMeal=target.dataset.meal;const c=host.querySelector('#nf-results');if(c)c.innerHTML=results(query);}return;}
   if(a==='log-yesterday'||a==='log-saved'){
@@ -495,5 +510,6 @@ ${suggestions.length?`<div class="nf-suggestions"><span class="nf-section-label"
  }
 if(el.id==='nf-date')date=el.value;if(el.id==='nf-meal')selectedMeal=el.value;if(el.id==='nf-gallery-input'||el.id==='nf-camera-input')setImage(el.files?.[0]);if(el.id==='nf-barcode-image')scanBarcodeImage(el.files?.[0]);});
  render();
+ if(page==='photo'&&photoStep==='choose')launchCamera();
  return {close};
 }
