@@ -38,6 +38,75 @@ class RecompHealthPlugin : Plugin() {
         HealthPermission.getReadPermission(ActiveCaloriesBurnedRecord::class)
     )
 
+    // v3.23 Connected apps: status, connect without reading, manage, disconnect.
+    @PluginMethod
+    fun status(call: PluginCall) {
+        val sdk = HealthConnectClient.getSdkStatus(context)
+        val result = JSObject().put("available", sdk == HealthConnectClient.SDK_AVAILABLE)
+            .put("needsUpdate", sdk == HealthConnectClient.SDK_UNAVAILABLE_PROVIDER_UPDATE_REQUIRED)
+        if (sdk != HealthConnectClient.SDK_AVAILABLE) { call.resolve(result.put("granted", JSArray())); return }
+        io.launch {
+            try {
+                val granted = HealthConnectClient.getOrCreate(context).permissionController.getGrantedPermissions()
+                val list = JSArray()
+                if (granted.contains(HealthPermission.getReadPermission(StepsRecord::class))) list.put("steps")
+                if (granted.contains(HealthPermission.getReadPermission(ActiveCaloriesBurnedRecord::class))) list.put("activeCalories")
+                call.resolve(result.put("granted", list).put("connected", granted.containsAll(requiredPermissions)))
+            } catch (e: Exception) { call.resolve(result.put("granted", JSArray()).put("connected", false)) }
+        }
+    }
+
+    @PluginMethod
+    fun connect(call: PluginCall) {
+        when (HealthConnectClient.getSdkStatus(context)) {
+            HealthConnectClient.SDK_AVAILABLE -> {}
+            HealthConnectClient.SDK_UNAVAILABLE_PROVIDER_UPDATE_REQUIRED -> {
+                try {
+                    activity.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("market://details?id=com.google.android.apps.healthdata&url=healthconnect%3A%2F%2Fonboarding")))
+                } catch (_: Exception) {}
+                call.reject("Update Health Connect from the Play Store, then come back."); return
+            }
+            else -> { call.reject("Health Connect isn't available on this phone."); return }
+        }
+        io.launch {
+            try {
+                val granted = HealthConnectClient.getOrCreate(context).permissionController.getGrantedPermissions()
+                if (granted.containsAll(requiredPermissions)) { call.resolve(JSObject().put("connected", true)); return@launch }
+                withContext(Dispatchers.Main) {
+                    val intent = PermissionController.createRequestPermissionResultContract().createIntent(context, requiredPermissions)
+                    startActivityForResult(call, intent, "connectResult")
+                }
+            } catch (e: Exception) { call.reject("Health Connect could not open: " + (e.message ?: "unknown error")) }
+        }
+    }
+
+    @ActivityCallback
+    private fun connectResult(call: PluginCall?, result: ActivityResult) {
+        if (call == null) return
+        val granted = PermissionController.createRequestPermissionResultContract().parseResult(result.resultCode, result.data)
+        call.resolve(JSObject().put("connected", granted.containsAll(requiredPermissions)))
+    }
+
+    @PluginMethod
+    fun openSettings(call: PluginCall) {
+        val intents = listOf(
+            Intent("androidx.health.ACTION_HEALTH_CONNECT_SETTINGS"),
+            Intent("android.health.connect.action.HEALTH_HOME_SETTINGS"),
+            Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:com.google.android.apps.healthdata"))
+        )
+        for (i in intents) { try { activity.startActivity(i); call.resolve(); return } catch (_: Exception) {} }
+        call.reject("Couldn't open Health Connect.")
+    }
+
+    @PluginMethod
+    fun disconnect(call: PluginCall) {
+        if (HealthConnectClient.getSdkStatus(context) != HealthConnectClient.SDK_AVAILABLE) { call.resolve(); return }
+        io.launch {
+            try { HealthConnectClient.getOrCreate(context).permissionController.revokeAllPermissions(); call.resolve() }
+            catch (e: Exception) { call.reject("Couldn't disconnect: " + (e.message ?: "unknown error")) }
+        }
+    }
+
     @PluginMethod
     fun readDailyActivity(call: PluginCall) {
         val date = try { LocalDate.parse(call.getString("date") ?: "") }

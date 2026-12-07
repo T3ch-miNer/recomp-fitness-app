@@ -23,7 +23,7 @@ shutil.copy2(root/'android-src'/'PermissionsRationaleActivity.java',main/'Permis
 shutil.copy2(root/'android-src'/'RecompClerkApplication.kt',main/'RecompClerkApplication.kt')
 native=base/'java'/'com'/'recomp'/'health'
 native.mkdir(parents=True,exist_ok=True)
-for f in ('RecompHealthPlugin.kt','RecompWellbeingPlugin.kt','RecompAuthPlugin.kt','RecompWearPlugin.kt','RecompWidget.kt'):
+for f in ('RecompHealthPlugin.kt','RecompWellbeingPlugin.kt','RecompAuthPlugin.kt','RecompWearPlugin.kt','RecompWidget.kt','RecompSystemPlugin.kt'):
     shutil.copy2(root/'android-health-connect'/f,native/f)
 
 # Kotlin 2.3 + Capacitor v8 Android Gradle 8.13/Gradle 8.14.3.
@@ -106,6 +106,14 @@ permissions='''
     <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" tools:ignore="ProtectedPermissions" />
     <!-- Reminders: lets a workout alarm fire on time once the user allows it in settings. -->
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+    <!-- v3.23: workout notification, barcode/meal camera, recent photos strip. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
+    <uses-permission android:name="android.permission.READ_MEDIA_VISUAL_USER_SELECTED" />
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29" />
     <queries><package android:name="com.google.android.apps.healthdata" /></queries>
 '''
 pos=xml.find('>',xml.index('<manifest'))+1
@@ -126,6 +134,8 @@ activities='''
                 <category android:name="android.intent.category.HEALTH_PERMISSIONS" />
             </intent-filter>
         </activity-alias>
+        <!-- v3.23 workout notification buttons (Skip rest, +30s, Set done). -->
+        <receiver android:name="com.recomp.health.RecompWorkoutActionReceiver" android:exported="false" />
         <!-- v3.19 "Recomp today" home-screen widget. -->
         <receiver android:name="com.recomp.health.RecompTodayWidget" android:exported="false" android:label="Recomp today">
             <intent-filter>
