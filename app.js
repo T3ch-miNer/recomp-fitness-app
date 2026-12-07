@@ -11,6 +11,7 @@ import {KIT,defaultPlaces,activeKit,missingKit,kitAlternatives} from './equipmen
 import {createWearSync,buildWearState,addHeartRate,heartRateSummary,liveHeartRate} from './wear-bridge.js';
 import {createWorkoutBackGuard} from './workout-back.js';
 import {createPageHistory} from './page-history.js';
+import {createWorkoutNotifier,readPermissionStatus,stepsFor,requestPermission,openPermissionSetup,permissionSetupDone,permissionIcon} from './native-setup.js';
 import {autoBackupSettings,autoBackupDue,writeAutoBackup,FREQUENCIES} from './auto-backup.js';
 import {recentFoods,sameAsYesterday,copyEntry,suggestFoods,makeSavedMeal,savedMealTotals} from './food-shortcuts.js';
 import {getGiantGroups,isRoundDone,pickGiantCursor,nextIncompleteStep} from './giant-sets.js';
@@ -893,6 +894,8 @@ const SETTINGS_PAGES=Object.freeze([
  {id:'reminders',icon:'bell',title:'Reminders',desc:'Water, meal logging and workout alarms.'},
  {id:'routine',icon:'dumbbell',title:'Activity & routine',desc:'Daily tasks, steps and Health Connect.'},
  {id:'appearance',icon:'sun',title:'Look & feel',desc:'Theme, sounds and vibration.'},
+ {id:'connected',icon:'walk',title:'Connected apps',desc:'Health Connect and your Galaxy Watch.'},
+ {id:'permissions',icon:'check',title:'Permissions',desc:'What Recomp can use on this phone, and why.'},
  {id:'equipment',icon:'dumbbell',title:'Equipment',desc:'Where you train and the kit you have.'},
  {id:'data',icon:'cloud',title:'Data & backup',desc:'Backups, imports, cloud sync and credits.'}
 ]);
@@ -912,12 +915,59 @@ function settingsSummary(id,{clerkUser,ses}){
  if(id==='reminders')return reminderSummary(state.reminders);
  if(id==='routine')return `${state.tasks.length} daily task${state.tasks.length===1?'':'s'}`;
  if(id==='appearance'){const t=themeChoice();return paletteById(paletteChoice()).name+' · '+(t==='system'?'follows your phone':t==='dark'?'dark':'light');}
+ if(id==='connected'){if(!isNativeApp())return 'In the Android app';if(!nativeStatus)return '';const on=[nativeStatus.health?.connected&&'Health Connect',nativeStatus.watch?.connected&&'Watch'].filter(Boolean);return on.length?on.join(' · '):'Nothing connected yet';}
+ if(id==='permissions'){if(!isNativeApp())return 'In the Android app';if(!nativeStatus)return '';const list=stepsFor(nativeStatus),on=list.filter(x=>x.done(nativeStatus)).length;return `${on} of ${list.length} on`;}
  if(id==='data'){const age=backupAge(state.lastExportAt);return ses?'Cloud backup on':hasPersonalData()&&age.due?`${age.text} · back up now`:age.text;}
  return '';
+}
+// ---------- v3.23 Connected apps and Permissions (APK) ----------
+const isNativeApp=()=>Boolean(window.Capacitor?.isNativePlatform?.());
+let nativeStatus=null,nativeStatusBusy=false;
+async function refreshNativeStatus(){
+ if(!isNativeApp()||nativeStatusBusy)return;
+ nativeStatusBusy=true;
+ try{nativeStatus=await readPermissionStatus();}catch(e){console.warn('Status unavailable:',e);}finally{nativeStatusBusy=false;}
+ if(tab==='settings')render();
+}
+const statusPill=(text,tone)=>`<span class="conn-pill ${tone}">${escapeHtml(text)}</span>`;
+function lastHealthSync(){
+ const rows=(state.activity||[]).filter(x=>x.source==='Health Connect').sort((a,b)=>String(b.date).localeCompare(String(a.date)));
+ if(!rows.length)return 'Not synced yet';
+ const d=rows[0].date;return d===today()?'Last synced today':`Last synced ${dateDisplay(d)}`;
+}
+function androidOnlyCard(what){return `<div class="card conn-card"><p class="small muted" style="margin:0">${what} work in the Recomp Android app. On the website you can still enter steps and active calories yourself.</p><button class="btn" data-action="activity">${svg('pencil','tiny-icon')} Enter steps &amp; active calories</button></div>`;}
+function connectedAppsHtml(){
+ if(!isNativeApp())return `<section class="settings-section settings-page-body">${androidOnlyCard('Connected apps')}</section>`;
+ const st=nativeStatus;
+ if(!st)return `<section class="settings-section settings-page-body"><div class="card"><p class="small muted">Checking connections…</p></div></section>`;
+ const h=st.health||{},w=st.watch||{};
+ const hState=!h.available&&!h.needsUpdate?['Not available','off']:h.needsUpdate?['Needs update','warn']:h.connected?['Connected','on']:(h.granted||[]).length?['Some data off','warn']:['Not connected','off'];
+ const reads=[['steps','Steps'],['activeCalories','Active calories']].map(([k,l])=>`<li class="${(h.granted||[]).includes(k)?'on':''}">${permissionIcon('check')}<span>${l}</span></li>`).join('');
+ return `<section class="settings-section settings-page-body">
+ <div class="card conn-card"><div class="conn-head"><span class="conn-icon">${permissionIcon('heart')}</span><div><b>Health Connect</b><small>Also brings in Samsung Health and Google Fit data</small></div>${statusPill(hState[0],hState[1])}</div>
+  <ul class="conn-reads">${reads}</ul>
+  <p class="small muted conn-meta">Read-only. ${escapeHtml(lastHealthSync())}.</p>
+  <div class="conn-actions">${h.connected?`<button class="btn primary" data-action="refresh-steps">${svg('refresh','tiny-icon')} Sync now</button>`:`<button class="btn primary" data-action="hc-connect">${h.needsUpdate?'Update Health Connect':'Connect'}</button>`}
+  ${h.available?`<button class="btn" data-action="hc-manage">Manage permissions</button>`:''}
+  ${h.connected||(h.granted||[]).length?`<button class="btn ghost danger" data-action="hc-disconnect">Disconnect</button>`:''}</div></div>
+ <div class="card conn-card"><div class="conn-head"><span class="conn-icon">${permissionIcon('watch')}</span><div><b>Galaxy Watch</b><small>Workout, rest countdown and heart rate on your wrist</small></div>${statusPill(w.connected?'Connected':'Not connected',w.connected?'on':'off')}</div>
+  <p class="small muted conn-meta">${w.connected?`Paired with ${escapeHtml((w.names||[]).join(', ')||'your watch')}. Start a workout on the phone and it appears on the watch.`:'Install the Recomp watch app on your Galaxy Watch and keep it paired in the Galaxy Wearable app.'}</p>
+  <div class="conn-actions"><button class="btn" data-action="native-status-refresh">${svg('refresh','tiny-icon')} Check again</button></div></div>
+ </section>`;
+}
+function permissionsPageHtml(){
+ if(!isNativeApp())return `<section class="settings-section settings-page-body">${androidOnlyCard('Phone permissions')}</section>`;
+ const st=nativeStatus;
+ if(!st)return `<section class="settings-section settings-page-body"><div class="card"><p class="small muted">Checking permissions…</p></div></section>`;
+ const rows=stepsFor(st).map(p=>{const ok=Boolean(p.done(st));return `<div class="perm-row ${ok?'on':''}"><span class="conn-icon">${permissionIcon(p.icon)}</span><div class="perm-row-copy"><b>${escapeHtml(p.title)}</b><small>${escapeHtml(p.why)}</small></div>
+  ${ok?(p.id==='watch'?statusPill('On','on'):`<button class="btn ghost" data-action="perm-manage" data-id="${p.id}">On · Manage</button>`):`<button class="btn" data-action="perm-ask" data-id="${p.id}">${p.settings&&p.id!=='watch'?'Open settings':p.id==='watch'?'Check again':'Allow'}</button>`}</div>`;}).join('');
+ return `<section class="settings-section settings-page-body"><div class="card perm-card">${rows}</div><button class="btn block" data-action="perm-setup">Walk me through it again</button></section>`;
 }
 function settingsView(){
  const cfg=cloud.getConfig(),ses=cloud.getSession(),clerkUser=getClerkAccount(),clerkReady=isClerkLoginAvailable(),clerkDev=isClerkDevelopmentMode();
  const pages={
+  connected:connectedAppsHtml(),
+  permissions:permissionsPageHtml(),
   equipment:equipmentPageHtml(),
   account:`<section id="settings-account" class="settings-section settings-page-body">
 <div class="card fitness-mode-settings"><b>Training experience</b><p class="small muted">${state.fitnessMode==='basic'?(state.basicProgramme?'Basic: '+state.basicProgramme.title+' · '+state.basicProgramme.days+' days/week':'Basic: Full Body A & B · set up your programme'):'Advanced: your own programme and nutrition targets'}</p><div class="row wrap"><button type="button" class="btn" data-action="switch-fitness-mode">Switch mode</button>${state.fitnessMode==='advanced'?'<button type="button" class="btn" data-action="fitness-profile">Edit my profile</button>':'<button type="button" class="btn" data-action="basic-profile">'+(state.basicProfile?'Edit Basic profile &amp; plan':'Set up Basic programme')+'</button>'}<button type="button" class="btn" data-action="personal-plan-upload">Import AI plan</button></div><p class="small muted">Made a plan with your AI coach? Import its recomp-plan.json file here any time to set up your workouts and targets.</p></div>
@@ -1344,6 +1394,12 @@ async function refreshWellbeingQuietly(){
 }
 // v3.17 Wear OS: the watch mirrors the workout and sends actions back.
 const wearSync=createWearSync({onMessage:handleWatchMessage});
+// v3.23 pinned workout notification (APK). Buttons call the same timer controls.
+const workoutNotifier=createWorkoutNotifier({onAction:action=>{
+ if(!state?.session)return;
+ if(action==='skip-rest')timerControl('timer-skip');
+ else if(action==='add-30'){timerControl('timer-plus');timerControl('timer-plus');}
+}});
 function publishWear(){if(!wearSync.available||!state)return;wearSync.publish(()=>{const a=activityToday(),f=nutritionTotals(),g=state.goals||{};let accent='';try{accent=getComputedStyle(document.documentElement).getPropertyValue('--accent').trim();}catch{}
  return buildWearState(state.session||null,{steps:a.steps,stepsGoal:g.steps,kcal:f.calories,kcalGoal:g.calories,protein:f.protein,proteinGoal:g.protein},{accent});});}
 // v3.19 "Recomp today" home-screen widget. Android only; quietly skipped elsewhere.
@@ -1377,7 +1433,7 @@ async function handleWatchMessage(m){
   case 'rest-skip':if(s.rest)timerControl('timer-skip');break;
  }
 }
-function render(){publishWear();publishWidget();const focusedGoal=tab==='settings'&&document.activeElement?.closest?.('#settings-goals')?document.activeElement.name:null;foodMenuOpen=false;applyTheme();const active=Boolean(state.session&&!state.session.minimized&&tab==='workouts');document.body.classList.toggle('screen-mode',active);
+function render(){publishWear();publishWidget();try{workoutNotifier.sync(state?.session||null);}catch(e){console.warn(e);}const focusedGoal=tab==='settings'&&document.activeElement?.closest?.('#settings-goals')?document.activeElement.name:null;foodMenuOpen=false;applyTheme();const active=Boolean(state.session&&!state.session.minimized&&tab==='workouts');document.body.classList.toggle('screen-mode',active);
 // The bottom dock is mounted once on document.body and never rebuilt with page content.
 let section=active?activeWorkoutView():({home:homeView,workouts:workoutView,nutrition:nutritionView,body:bodyView,you:youView,settings:settingsView}[tab]||homeView)();
 $('#app').innerHTML=svgSymbols+`<div class="layout"><aside class="sidebar"><div class="brand"><span class="brand-mark"><svg class="big-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 13h4l2.5-6 4 11 3-8 2 3h3.5"/></svg></span><span class="brand-name">recomp<span style="color:var(--accent)">.</span></span></div>${navHtml()}<div class="sidebar-foot"><div class="row">${svg('cloud','tiny-icon')} Offline-first personal tracker</div><p>Version 2.7 · Preview</p></div></aside><main data-page="${tab}" class="main ${active?'workout-focus-shell':''}">${section}</main></div>${!active&&(tab==='nutrition'||(tab==='body'&&!photoComparing)||tab==='workouts')?quickAddHtml():''}${state.session&&!active?`<div class="floating-workout${tab==='workouts'&&!historyPanel?' on-workouts near-notice':''}" role="button" tabindex="0" data-action="resume-workout" aria-label="Resume ${escapeHtml(state.session.name)}">${svg('dumbbell')}<span class="mini-workout-copy"><b>Workout in progress</b><span class="muted mini-workout-details">${escapeHtml(workoutNameParts(state.session.name)[0])}</span></span><strong class="elapsed mini-workout-time">${elapsed(state.session.startedAt)}</strong><button type="button" class="mini-workout-stop" data-action="stop-workout" aria-label="Stop workout" title="Stop workout">${svg('stop','tiny-icon')}</button></div>`:''}${waterCelebration&&tab==='home'&&!modal?`<div class="water-cheers" role="status" aria-live="polite"><span class="cheers-bubbles" aria-hidden="true">✧ ✦ ✧</span><div><b>Cheers! +${num(waterCelebration.ml)} ml 💧</b><small>Another sip, another win.</small></div><button class="btn water-undo" data-action="undo-water">Undo</button></div>`:''}${taskCelebration?taskWinView():''}${restOverlay()}${modalView()}${confirmation?confirmationHtml(confirmation):''}`;
@@ -1744,7 +1800,7 @@ async function handleAction(el,event){const a=el.dataset.action;if(a==='close-mo
  case 'tab':setTab(el.dataset.tab);break;
  case 'settings':setTab('settings');break;
  case 'settings-home':setTab('home');break;
- case 'settings-page':settingsPage=el.dataset.page;if(!nativeBack)try{history.pushState({...history.state,recompSettingsPage:settingsPage},'');}catch{}window.scrollTo({top:0,behavior:'instant'});render();break;
+ case 'settings-page':settingsPage=el.dataset.page;if(['connected','permissions'].includes(settingsPage))refreshNativeStatus();if(!nativeBack)try{history.pushState({...history.state,recompSettingsPage:settingsPage},'');}catch{}window.scrollTo({top:0,behavior:'instant'});render();break;
  case 'settings-menu':if(!nativeBack&&history.state?.recompSettingsPage){history.back();break;}settingsPage=null;window.scrollTo({top:0,behavior:'instant'});render();break;
  case 'you-sync-steps':await syncNativeActivity();break;
  case 'you-usage-settings':await openUsageSettings();notify('Enable Usage Access for Recomp, return here, then tap Refresh usage.');break;
@@ -2103,6 +2159,13 @@ async function handleAction(el,event){const a=el.dataset.action;if(a==='close-mo
   notify(result.deleted?'Cloud backup and linked photos deleted.':'No cloud backup was found.');break;
  }
 case 'export-backup':await exportData();break;
+ case 'native-status-refresh':await refreshNativeStatus();break;
+ case 'hc-connect':try{const r=await window.Capacitor?.Plugins?.RecompHealth?.connect?.();await refreshNativeStatus();if(r?.connected){notify('Health Connect connected.');await syncNativeActivity().catch(console.warn);}}catch(e){notify(e?.message||'Health Connect could not open.');}break;
+ case 'hc-manage':try{await window.Capacitor?.Plugins?.RecompHealth?.openSettings?.();}catch(e){notify('Open Health Connect from your phone settings.');}break;
+ case 'hc-disconnect':if(await confirmInApp('Recomp stops reading steps and active calories. Steps you already synced stay in your history.',{title:'Disconnect Health Connect?',approveLabel:'Disconnect',cancelLabel:'Keep connected',danger:true})){try{await window.Capacitor?.Plugins?.RecompHealth?.disconnect?.();notify('Health Connect disconnected.');}catch(e){notify(e?.message||'Could not disconnect.');}await refreshNativeStatus();}break;
+ case 'perm-ask':try{await requestPermission(el.dataset.id==='watch'?'':el.dataset.id);}catch(e){console.warn(e);}await refreshNativeStatus();break;
+ case 'perm-manage':{const id=el.dataset.id,P=window.Capacitor?.Plugins||{};try{if(id==='health')await P.RecompHealth?.openSettings?.();else await P.RecompSystem?.openSettings?.({kind:['notifications','exactAlarms','usageAccess'].includes(id)?id:'app'});}catch{notify('Open Recomp in your phone settings.');}break;}
+ case 'perm-setup':openPermissionSetup({onDone:()=>refreshNativeStatus()});break;
  case 'auto-backup-toggle':{const cfg=autoBackupSettings(state.autoBackup);state.autoBackup={...cfg,enabled:!cfg.enabled};await persist();render();notify(cfg.enabled?'Automatic backups off.':'Automatic backups on.');if(!cfg.enabled)runAutoBackup().catch(console.warn);break;}
  case 'auto-backup-now':await runAutoBackup({manual:true});break;
  case 'backup-nudge-dismiss':state.backupNudgeDismissed=today();await persist();render();break;
@@ -2709,6 +2772,10 @@ async function init(){try{
  }
  if(!reducedMotion()){const first=document.querySelector('.main');first?.classList.add('page-enter');setTimeout(()=>first?.classList.remove('page-enter'),1600);}
  loadPhotoUrls().then(()=>{if(tab==='body'&&bodyPanel==='photos')render();}).catch(err=>console.warn('Photos can be opened later:',err));
+ // v3.23: on the APK, walk through permissions once, after any welcome screens.
+ if(isNativeApp()&&!permissionSetupDone()){let tries=0;const t=window.setInterval(()=>{tries++;const busy=document.querySelector('#recomp-first-run,#recomp-personal-journey,#recomp-daily-tasks-prompt,.basic-onboarding,.modal-shade,.nf-overlay,.perm-overlay');if(!busy&&state){window.clearInterval(t);openPermissionSetup({onDone:()=>refreshNativeStatus()});}else if(tries>300)window.clearInterval(t);},2000);}
+ document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&tab==='settings'&&['connected','permissions'].includes(settingsPage))refreshNativeStatus();});
+ if(isNativeApp())refreshNativeStatus();
  // Quiet automatic backup on the APK, a few seconds after opening.
  window.setTimeout(()=>{runAutoBackup().catch(console.warn);},4000);
 window.matchMedia?.('(prefers-color-scheme: dark)')?.addEventListener?.('change',()=>{if(themeChoice()==='system'){applyTheme();render();}});
