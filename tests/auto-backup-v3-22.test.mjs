@@ -44,3 +44,17 @@ test('the app runs it quietly on the APK and reminds on the website',()=>{
  assert.match(app,/webBackupDue\(\)\?/);
  assert.match(readFileSync(new URL('../sw.js',import.meta.url),'utf8'),/auto-backup\.js/);
 });
+
+test('v3.24 Google Drive: narrow scope, native upload, one copy per day, pruning, and UI',()=>{
+ const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
+ const kt=read('android-health-connect/RecompDrivePlugin.kt');
+ assert.match(kt,/auth\/drive\.file"/);assert.doesNotMatch(kt,/auth\/drive"\)/,'never the full-Drive scope');
+ for(const m of ['fun connect','fun upload','fun status','fun disconnect','uploadType=multipart','Recomp backups','"DELETE"','orderBy=name desc'])assert.ok(kt.includes(m),m);
+ const script=read('scripts/integrate-android-native.py');
+ assert.ok(script.includes('RecompDrivePlugin.kt'));assert.ok(script.includes('play-services-auth'));
+ assert.match(read('android-src/MainActivity.java'),/registerPlugin\(RecompDrivePlugin\.class\)/);
+ const app=read('app.js');
+ assert.match(app,/case 'drive-connect'/);assert.match(app,/case 'drive-disconnect'/);
+ assert.match(app,/uploadToDrive\(text,\{interactive:manual\}\)/);
+ assert.match(app,/It never reads the rest of your Drive/);
+});
