@@ -11,6 +11,7 @@ import {KIT,defaultPlaces,activeKit,missingKit,kitAlternatives} from './equipmen
 import {createWearSync,buildWearState,addHeartRate,heartRateSummary,liveHeartRate} from './wear-bridge.js';
 import {createWorkoutBackGuard} from './workout-back.js';
 import {createPageHistory} from './page-history.js';
+import {helpIntroHtml} from './onboarding-help.js';
 import {createWorkoutNotifier,readPermissionStatus,stepsFor,requestPermission,openPermissionSetup,permissionSetupDone,permissionIcon} from './native-setup.js';
 import {autoBackupSettings,autoBackupDue,writeAutoBackup,autoBackupName,FREQUENCIES} from './auto-backup.js';
 import {recentFoods,sameAsYesterday,copyEntry,suggestFoods,makeSavedMeal,savedMealTotals} from './food-shortcuts.js';
@@ -436,6 +437,8 @@ function maybeShowReminderPrompt(){
   document.getElementById('recomp-first-run')||document.getElementById('recomp-mode-select')||
   document.getElementById('recomp-basic-onboarding')||document.getElementById('recomp-targets-setup')||
   document.getElementById('recomp-daily-tasks-prompt')||modal||confirmation||(state.session&&!state.session.minimized))return false;
+ // v3.27: first, a short "here's how Recomp will help you" built from their answers.
+ if(state.helpIntroSeen!==true){modal={type:'help-intro'};render();return true;}
  state.reminderPromptSeen=true;put('state',state).catch(console.error);
  modal={type:'reminder-prompt'};render();
  return true;
@@ -464,7 +467,7 @@ function maybeShowDailyTaskPrompt(force=false){
   document.getElementById('recomp-first-run')||
   document.getElementById('recomp-targets-setup')||
   document.getElementById('recomp-basic-onboarding')||
-  document.getElementById('recomp-daily-tasks-prompt')||
+  document.getElementById('recomp-daily-tasks-prompt')||document.querySelector('.perm-overlay')||
   modal||confirmation||restSheet||(state.session&&!state.session.minimized&&tab==='workouts'))return false;
  if(!force&&maybeShowReminderPrompt())return false;
  if(!force&&!shouldAskForDailyTasks(state.dailyTaskPlanning,date,Date.now()))return false;
@@ -1152,6 +1155,7 @@ function stopWorkoutView(){
 function modalView(){if(!modal)return '';
 if(modal.type==='stop-workout')return stopWorkoutView();
 if(modal.type==='reminder-prompt')return reminderPromptView();
+if(modal.type==='help-intro')return `<div class="modal-shade help-shade"><div class="modal help-modal" role="dialog" aria-modal="true" aria-label="How Recomp will help you">${helpIntroHtml(state,{native:isNativeApp(),watch:Boolean(nativeStatus?.watch?.connected)})}</div></div>`;
 if(modal.type==='meal-guide')return modalShell('Your everyday plate',`<div class="meal-guide-modal">${mealGuideView()}</div>`);
 if(modal.type==='fitness-profile')return modalShell('Your personal fitness journey','<p class="hint">Your interview has a new six-stage experience. Close this window and choose Edit fitness profile to begin.</p>');
 if(modal.type==='personal-prompt'){
@@ -2193,6 +2197,7 @@ async function handleAction(el,event){const a=el.dataset.action;if(a==='close-mo
   notify(result.deleted?'Cloud backup and linked photos deleted.':'No cloud backup was found.');break;
  }
 case 'export-backup':await exportData();break;
+ case 'help-intro-done':state.helpIntroSeen=true;modal=null;await persist();render();setTimeout(()=>maybeShowReminderPrompt(),250);break;
  case 'native-status-refresh':await refreshNativeStatus();break;
  case 'hc-connect':try{const r=await window.Capacitor?.Plugins?.RecompHealth?.connect?.();await refreshNativeStatus();if(r?.connected){notify('Health Connect connected.');await syncNativeActivity().catch(console.warn);}}catch(e){notify(e?.message||'Health Connect could not open.');}break;
  case 'hc-manage':try{await window.Capacitor?.Plugins?.RecompHealth?.openSettings?.();}catch(e){notify('Open Health Connect from your phone settings.');}break;
@@ -2822,7 +2827,7 @@ async function init(){try{
  if(!reducedMotion()){const first=document.querySelector('.main');first?.classList.add('page-enter');setTimeout(()=>first?.classList.remove('page-enter'),1600);}
  loadPhotoUrls().then(()=>{if(tab==='body'&&bodyPanel==='photos')render();}).catch(err=>console.warn('Photos can be opened later:',err));
  // v3.23: on the APK, walk through permissions once, after any welcome screens.
- if(isNativeApp()&&!permissionSetupDone()){let tries=0;const t=window.setInterval(()=>{tries++;const busy=document.querySelector('#recomp-first-run,#recomp-personal-journey,#recomp-daily-tasks-prompt,.basic-onboarding,.modal-shade,.nf-overlay,.perm-overlay');if(!busy&&state){window.clearInterval(t);openPermissionSetup({onDone:()=>refreshNativeStatus()});}else if(tries>300)window.clearInterval(t);},2000);}
+ if(isNativeApp()&&!permissionSetupDone()){let tries=0;const t=window.setInterval(()=>{tries++;if(permissionSetupDone()){window.clearInterval(t);return;}const busy=document.querySelector('#recomp-first-run,#recomp-personal-journey,#recomp-daily-tasks-prompt,.basic-onboarding,.modal-shade,.nf-overlay,.perm-overlay');if(!busy&&state){window.clearInterval(t);openPermissionSetup({onDone:()=>refreshNativeStatus()});}else if(tries>300)window.clearInterval(t);},2000);}
  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&tab==='settings'&&['connected','permissions'].includes(settingsPage))refreshNativeStatus();});
  if(isNativeApp())refreshNativeStatus();
  // Quiet automatic backup on the APK, a few seconds after opening.
@@ -2873,12 +2878,14 @@ try{if(new URLSearchParams(location.search).has('code')){await cloud.finishGoogl
  // users who already have IndexedDB fitness records, even without a Google session.
  let firstRunChoice=false;
  try{firstRunChoice=Boolean(localStorage.getItem(FIRST_RUN_KEY));}catch{}
- if(shouldOfferFirstRun({
+ const freshInstall=shouldOfferFirstRun({
   hasSavedState:hadSavedState,
   hasChoice:firstRunChoice,
   hasSession:Boolean(cloud.getSession()||getClerkAccount()),
   hasOAuthCallback:new URLSearchParams(location.search).has('code')
- })){
+ });
+ const startFirstRun=()=>{
+ if(freshInstall){
   showFirstRunWelcome({
    googleEnabled:isClerkLoginAvailable(),
    developmentMode:isClerkDevelopmentMode(),
@@ -2899,6 +2906,11 @@ try{if(new URLSearchParams(location.search).has('code')){await cloud.finishGoogl
   // Restore new-user choice after reloads; legacy users are already advanced.
   maybeShowFitnessMode();maybeShowBasicOnboarding();maybeShowInitialDailyTargets();
  }
+ };
+ // v3.27: on a fresh install of the APK, permissions come first, then the
+ // welcome and questions. The website has no permissions, so it starts with the questions.
+ if(freshInstall&&isNativeApp()&&!permissionSetupDone())openPermissionSetup({onDone:()=>{refreshNativeStatus();startFirstRun();}});
+ else startFirstRun();
  // First-time users complete Daily Targets before seeing this planner.
  setTimeout(()=>maybeShowDailyTaskPrompt(),0);
  async function refreshNativeAccountAfterReturn(){
