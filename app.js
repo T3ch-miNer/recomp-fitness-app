@@ -12,7 +12,7 @@ import {createWearSync,buildWearState,addHeartRate,heartRateSummary,liveHeartRat
 import {createWorkoutBackGuard} from './workout-back.js';
 import {createPageHistory} from './page-history.js';
 import {createWorkoutNotifier,readPermissionStatus,stepsFor,requestPermission,openPermissionSetup,permissionSetupDone,permissionIcon} from './native-setup.js';
-import {autoBackupSettings,autoBackupDue,writeAutoBackup,FREQUENCIES} from './auto-backup.js';
+import {autoBackupSettings,autoBackupDue,writeAutoBackup,autoBackupName,FREQUENCIES} from './auto-backup.js';
 import {recentFoods,sameAsYesterday,copyEntry,suggestFoods,makeSavedMeal,savedMealTotals} from './food-shortcuts.js';
 import {getGiantGroups,isRoundDone,pickGiantCursor,nextIncompleteStep} from './giant-sets.js';
 import {renderGiantSetView,holdSecondsFor,holdRemainingMs} from './giant-set-view.js';
@@ -1694,6 +1694,19 @@ async function backupText(){
  return JSON.stringify(buildBackup(state,{photos,youLocal:getYouRaw(),settings:readPortableSettings()}));
 }
 const nativeFilesystem=()=>window.Capacitor?.isNativePlatform?.()?window.Capacitor?.Plugins?.Filesystem:null;
+const nativeDrive=()=>window.Capacitor?.isNativePlatform?.()?window.Capacitor?.Plugins?.RecompDrive:null;
+// v3.24: when Google Drive is connected, the same backup also goes to a
+// "Recomp backups" folder in Drive. Recomp can only see files it made there.
+async function uploadToDrive(text,{interactive=false}={}){
+ const drive=nativeDrive();
+ if(!drive||!state.driveBackup?.connected)return null;
+ const cfg=autoBackupSettings(state.autoBackup);
+ try{
+  const r=await drive.upload({name:autoBackupName(),text,keep:cfg.keep,interactive});
+  state.lastDriveBackupAt=new Date().toISOString();state.driveBackupError=null;
+  return r;
+ }catch(error){state.driveBackupError=String(error?.message||error).slice(0,160);throw error;}
+}
 let autoBackupRunning=false;
 // APK: write a backup to Documents/Recomp without asking. Quiet unless it fails
 // on a manual run. The website can't save silently, so it only reminds.
@@ -1705,11 +1718,16 @@ async function runAutoBackup({manual=false}={}){
  autoBackupRunning=true;
  try{
   if(manual)notify('Backing up…');
-  const result=await writeAutoBackup(fs,await backupText(),{keep:cfg.keep});
+  const text=await backupText();
+  let result=null,localError=null,drive=null,driveError=null;
+  try{result=await writeAutoBackup(fs,text,{keep:cfg.keep});}catch(e){localError=e;}
+  try{drive=await uploadToDrive(text,{interactive:manual});}catch(e){driveError=e;}
+  if(!result&&!drive)throw localError||driveError||Error('Backup failed');
   const at=new Date().toISOString();
-  state.lastAutoBackupAt=at;state.lastExportAt=at;state.lastAutoBackupPath=result.path;state.lastAutoBackupError=null;
+  state.lastAutoBackupAt=at;state.lastExportAt=at;
+  if(result){state.lastAutoBackupPath=result.path;state.lastAutoBackupError=null;}else state.lastAutoBackupError=String(localError?.message||localError).slice(0,160);
   await persist();if(tab==='settings'||tab==='home')render();
-  if(manual)notify(`Backed up to ${result.path}.`);
+  if(manual)notify(drive&&result?'Backed up to your phone and Google Drive.':drive?'Backed up to Google Drive.':driveError?`Saved on your phone. Drive: ${state.driveBackupError}`:`Backed up to ${result.path}.`);
   return true;
  }catch(error){
   state.lastAutoBackupError=String(error?.message||error).slice(0,160);
@@ -1734,7 +1752,16 @@ function autoBackupCardHtml(){
  <div class="auto-backup-grid"><label class="label" for="auto-backup-frequency">How often</label><select id="auto-backup-frequency" class="input" data-change="auto-backup-frequency" ${cfg.enabled?'':'disabled'}>${Object.keys(FREQUENCIES).map(k=>`<option value="${k}" ${k===cfg.frequency?'selected':''}>${k==='daily'?'Every day':'Every week'}</option>`).join('')}</select></div>
  <div class="auto-backup-status"><span>Last backup</span><b>${escapeHtml(when)}</b></div>
  ${state.lastAutoBackupError&&native?`<p class="hint warning" role="status">Last try failed: ${escapeHtml(state.lastAutoBackupError)}</p>`:''}
+ ${native&&nativeDrive()?driveBackupRowHtml():''}
  <button class="btn block" data-action="${native?'auto-backup-now':'export-backup'}">${svg('download','tiny-icon')} Back up now</button></div>`;
+}
+function driveBackupRowHtml(){
+ const d=state.driveBackup||{},on=Boolean(d.connected);
+ const last=state.lastDriveBackupAt?new Date(state.lastDriveBackupAt).toLocaleString('en-GB',{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'Not yet';
+ return `<div class="drive-row"><div class="drive-row-head"><span class="drive-logo" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8.2 3h7.6l6.2 10.7-3.8 6.6H5.8L2 13.7z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M8.2 3l5.8 10.7H22M2 13.7h12l-3.8 6.6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg></span><div><b>Google Drive</b><small>${on?`Also saved to <b>Recomp backups</b> in your Drive · last upload ${escapeHtml(last)}`:'Also keep a copy in your Google Drive, automatically.'}</small></div>${on?'<span class="conn-pill on">On</span>':''}</div>
+ ${state.driveBackupError&&on?`<p class="hint warning" role="status">${escapeHtml(state.driveBackupError)}</p>`:''}
+ <div class="conn-actions">${on?`<button class="btn ghost danger" data-action="drive-disconnect">Disconnect Drive</button>`:`<button class="btn" data-action="drive-connect">Connect Google Drive</button>`}</div>
+ <p class="small muted" style="margin:0">Recomp can only see the backup files it creates. It never reads the rest of your Drive.</p></div>`;
 }
 async function exportData(){
  notify('Preparing your backup…');
@@ -2168,6 +2195,8 @@ case 'export-backup':await exportData();break;
  case 'perm-manage':{const id=el.dataset.id,P=window.Capacitor?.Plugins||{};try{if(id==='health')await P.RecompHealth?.openSettings?.();else await P.RecompSystem?.openSettings?.({kind:['notifications','exactAlarms','usageAccess'].includes(id)?id:'app'});}catch{notify('Open Recomp in your phone settings.');}break;}
  case 'perm-setup':openPermissionSetup({onDone:()=>refreshNativeStatus()});break;
  case 'auto-backup-toggle':{const cfg=autoBackupSettings(state.autoBackup);state.autoBackup={...cfg,enabled:!cfg.enabled};await persist();render();notify(cfg.enabled?'Automatic backups off.':'Automatic backups on.');if(!cfg.enabled)runAutoBackup().catch(console.warn);break;}
+ case 'drive-connect':{const drive=nativeDrive();if(!drive){notify('Google Drive backups work in the Android app.');break;}try{notify('Opening Google…');await drive.connect();state.driveBackup={connected:true,at:new Date().toISOString()};state.driveBackupError=null;await persist();render();notify('Google Drive connected. Backing up now…');await runAutoBackup({manual:true});}catch(e){state.driveBackupError=String(e?.message||e).slice(0,200);await persist();render();notify(state.driveBackupError);}break;}
+ case 'drive-disconnect':if(await confirmInApp('New backups stop going to Google Drive. Files already in your Recomp backups folder stay there.',{title:'Disconnect Google Drive?',approveLabel:'Disconnect',cancelLabel:'Keep',danger:true})){try{await nativeDrive()?.disconnect?.();}catch{}state.driveBackup={connected:false};state.driveBackupError=null;await persist();render();notify('Google Drive disconnected.');}break;
  case 'auto-backup-now':await runAutoBackup({manual:true});break;
  case 'backup-nudge-dismiss':state.backupNudgeDismissed=today();await persist();render();break;
  case 'export-csv':await exportCsv();break;

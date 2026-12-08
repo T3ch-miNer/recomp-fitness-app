@@ -176,3 +176,11 @@
 .backup-nudge{gap:12px;margin-bottom:14px;border-color:var(--accent)}
 .backup-nudge>div:first-child{min-width:0}
 @media(max-width:420px){.backup-nudge{flex-wrap:wrap}.backup-nudge>.row{margin-left:auto}}
+/* v3.24 Google Drive backups */
+.drive-row{display:grid;gap:10px;padding:12px;border:1px solid var(--line);border-radius:14px}
+.drive-row-head{display:flex;align-items:center;gap:12px}
+.drive-row-head>div{flex:1;min-width:0}
+.drive-row-head b{font-size:14px}
+.drive-row-head small{display:block;color:var(--muted);font-size:12px;line-height:1.4;margin-top:2px}
+.drive-logo{width:36px;height:36px;flex:none;border-radius:10px;display:grid;place-items:center;background:var(--accent2);color:var(--accent)}
+.drive-logo svg{width:20px;height:20px}

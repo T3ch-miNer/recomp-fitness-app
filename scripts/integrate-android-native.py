@@ -23,7 +23,7 @@ shutil.copy2(root/'android-src'/'PermissionsRationaleActivity.java',main/'Permis
 shutil.copy2(root/'android-src'/'RecompClerkApplication.kt',main/'RecompClerkApplication.kt')
 native=base/'java'/'com'/'recomp'/'health'
 native.mkdir(parents=True,exist_ok=True)
-for f in ('RecompHealthPlugin.kt','RecompWellbeingPlugin.kt','RecompAuthPlugin.kt','RecompWearPlugin.kt','RecompWidget.kt','RecompSystemPlugin.kt'):
+for f in ('RecompHealthPlugin.kt','RecompWellbeingPlugin.kt','RecompAuthPlugin.kt','RecompWearPlugin.kt','RecompWidget.kt','RecompSystemPlugin.kt','RecompDrivePlugin.kt'):
     shutil.copy2(root/'android-health-connect'/f,native/f)
 
 # Kotlin 2.3 + Capacitor v8 Android Gradle 8.13/Gradle 8.14.3.
@@ -56,6 +56,8 @@ dependencies {
     implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2'
     // v3.17 Wear OS companion link (Wearable Data Layer).
     implementation 'com.google.android.gms:play-services-wearable:19.0.0'
+    // v3.24 Google Drive backups (Authorization API, drive.file scope).
+    implementation 'com.google.android.gms:play-services-auth:21.3.0'
 }
 """
 # Keep debug builds independent of the originally installed Recomp package.
