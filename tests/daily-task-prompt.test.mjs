@@ -66,9 +66,17 @@ test('first-run questionnaire takes precedence, snooze and tasks persist',()=>{
 });
 test('offline release includes date-specific daily planner module and stylesheet',()=>{
  const html=file('../index.html'),sw=file('../sw.js');
- assert.ok(html.includes('daily-task-prompt.css?v=2.9.8-daily-tasks'));
+ assert.ok(html.includes('daily-task-prompt.css?v=3.24.1'));
  assert.ok(html.includes(APP_SCRIPT));
  assert.ok(sw.includes(CACHE));
  assert.ok(sw.includes("'./daily-task-prompt.js'"));
  assert.ok(sw.includes("'./daily-task-prompt.css'"));
+});
+
+test('v3.24.1: the morning planner takes every colour from the theme',()=>{
+ const css=readFileSync(new URL('../daily-task-prompt.css',import.meta.url),'utf8');
+ const hex=(css.match(/#[0-9a-fA-F]{3,8}\b/g)||[]).filter(h=>h.toLowerCase()!=='#fff');
+ assert.deepEqual(hex,[],'no hard-coded colours apart from white text on the accent button');
+ assert.match(css,/\.daily-plan-card\{[^}]*var\(--panel\)/);
+ assert.match(css,/\.daily-plan-primary\{[^}]*var\(--accent-grad\)/);
 });
