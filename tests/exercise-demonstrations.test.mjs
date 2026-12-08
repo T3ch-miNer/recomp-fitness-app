@@ -84,7 +84,7 @@ test('responsive exercise demo connected to modal with safe PWA caching',()=>{
 });
 
 test('workout cards show only Start and Edit, keeping exercise videos inside the plan editor',()=>{
- const workoutView=app.slice(app.indexOf('function workoutView(){'),app.indexOf('function elapsed('));
+ const workoutView=app.slice(app.indexOf('function workoutView(){'),app.indexOf('function elapsed('))+readFileSync(new URL('../workout-list.js',import.meta.url),'utf8');
  const editorView=app.slice(app.indexOf('function templateEditorView(t){'),app.indexOf('function pendingPlanSwitch('));
  assert.match(workoutView,/data-action="begin-template"/);
  assert.match(workoutView,/data-action="edit-template"/);
