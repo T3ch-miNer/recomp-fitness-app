@@ -26,6 +26,7 @@ import {reopenCompletedWorkout,saveSessionDetails} from './workout-recovery.js';
 import {nextScrollChromeState} from './scroll-chrome.js';
 import {warmupView,WARMUP_VIDEO_ID} from './warmup.js';
 import {orderedWorkoutPlans,workoutHistoryHtml,foodHistoryHtml} from './history-view.js';
+import {renderWorkoutList} from './workout-list.js';
 import {nextAvailableGroup,listCustomGiantSets,saveCustomGiantSet,removeCustomGiantSet} from './custom-giant-sets.js';
 import {confirmationHtml} from './confirmation-dialog.js';
 import * as cloud from './cloud.js';
@@ -176,6 +177,8 @@ let photoUrls=new Map(),currentTimerText=0,restAlertedFor=null,waterCelebration=
 let taskActionsId=null,taskHoldTimer=null,taskHoldPoint=null,suppressTaskClickUntil=0,swipeGesture=null;
 let wasAllTasksComplete=false,taskCelebration=null;
 let planActionsId=null,planHoldTimer=null,planHoldPoint=null;
+// v3.25 Workouts list: search text, body-part filter and the expanded row.
+let planQuery='',planFilter='all',planExpandedId=null;
 let mealGuideActionsId=null,mealGuideHoldTimer=null,mealGuideHoldPoint=null;
 let guideStream=null,guideView='Front',guideDate=today(),compareView='Front';
 let foodMenuOpen=false;
@@ -736,6 +739,8 @@ function quickAddOptions(){
 }
 function quickAddHtml(){
  const above=state.session?'above-workout':'';
+ // An open plan row has its own Start and Edit buttons, so the floating + steps aside.
+ if(tab==='workouts'&&typeof planExpandedId!=='undefined'&&planExpandedId)return '';
  if(tab==='workouts')return `<div class="plan-fab-cluster history-action-cluster ${above}"><button type="button" class="quick-fab" data-action="create-template" aria-label="Add a workout" title="Add a workout">${svg('plus')}<span class="quick-fab-label">Workout</span></button></div>`;
  const opts=quickAddOptions(),label=tab==='body'?'Add':'Food';
  const mealChip=tab==='nutrition'?`<button type="button" class="fan-meal" data-action="fan-meal">Adding to ${escapeHtml(foodMeal)} · change</button>`:'';
@@ -816,11 +821,10 @@ function workoutView(){
  const activeSession=state.session;
  if(activeSession&&!activeSession.minimized)return activeWorkoutView();
  const recent=[...state.workoutHistory].reverse().slice(0,5);
- return `${heading('Lift something.','Heavy things, repeated, on purpose.',historyHeaderButton('workouts'))}
+ return `${heading('Workouts','',historyHeaderButton('workouts'))}
  ${state.fitnessMode==='basic'&&state.basicProgramme?`<div class="card stack basic-programme-card"><b>Your four-week programme · ${escapeHtml(state.basicProgramme.title)}</b><p class="small muted">${state.basicProgramme.days} sessions each week · Suggested: ${state.basicProgramme.daysOfWeek.map(d=>escapeHtml(d)).join(', ')}. Move days to suit your schedule.</p><p class="small muted">${escapeHtml(state.basicProgramme.description)}</p><details><summary>Four-week progression</summary>${state.basicProgramme.progression.map(p=>`<p class="small muted">${escapeHtml(p)}</p>`).join('')}</details><button type="button" class="btn" data-action="basic-profile">Edit my Basic plan</button></div>`:''}
  ${activeSession?`<div class="card row space active-session-notice"><div><b>${escapeHtml(activeSession.name)} is in progress</b><div class="small muted"><span class="elapsed">${elapsed(activeSession.startedAt)}</span> elapsed · your sets are saved</div></div><button class="btn primary" data-action="resume-workout">Continue</button></div>`:''}
- <div class="section-head"><div><h2 class="section-title">Your workout plans</h2><span class="muted small">Build, personalise and repeat. Hold a plan to edit.</span></div></div>
- ${orderedWorkoutPlans((state.fitnessMode==='basic'?state.templates.filter(t=>isCustomPlan(t)||(state.basicProfile?Boolean(t.basicGenerated):(t.id==='A'||t.id==='B'))):state.personalPlanActive?state.templates.filter(t=>t.personalImported||isCustomPlan(t)):state.templates),state.workoutHistory).map((t,i)=>`<div class="card workout-template-card ${planActionsId===t.id?'plan-actions-open':''}" data-plan-card="${escapeHtml(t.id)}" tabindex="0" role="group" aria-label="${escapeHtml(t.name)}. Long press to reveal edit plan button, or use your keyboard context menu."><div class="row space"><div><div class="eyebrow">PLAN ${i+1}</div><h2 class="section-title" style="margin-top:4px">${escapeHtml(t.name)}</h2><div class="small muted">${t.items.length} exercise${t.items.length===1?'':'s'} · ${escapeHtml(planSubtitle(t.subtitle)||'Customisable')}</div></div><div class="plan-card-tools">${planActionsId===t.id?`<button type="button" class="plan-edit-icon" data-action="edit-template" data-id="${escapeHtml(t.id)}" title="Edit ${escapeHtml(t.name)}" aria-label="Edit ${escapeHtml(t.name)}">${svg('edit','tiny-icon')}</button>`:''}<span class="list-icon">${svg('dumbbell')}</span></div></div><div class="template-exercise-summary">${t.items.slice(0,4).map(e=>escapeHtml(e[1])).join(' · ')||'Start with your first exercise'}${t.items.length>4?' …':''}</div><div class="template-actions"><button class="btn primary" data-action="begin-template" data-dyn="begin-${escapeHtml(t.id)}" data-id="${escapeHtml(t.id)}" ${!t.items.length?'disabled title="Add an exercise first"':''}>${svg('play','tiny-icon')} ${activeSession?.templateId===t.id?'Continue workout':'Start workout'}</button><button class="btn" data-action="edit-template" data-id="${escapeHtml(t.id)}">${svg('edit','tiny-icon')} Edit plan</button></div></div>`).join('')}
+ ${renderWorkoutList({plans:orderedWorkoutPlans((state.fitnessMode==='basic'?state.templates.filter(t=>isCustomPlan(t)||(state.basicProfile?Boolean(t.basicGenerated):(t.id==='A'||t.id==='B'))):state.personalPlanActive?state.templates.filter(t=>t.personalImported||isCustomPlan(t)):state.templates),state.workoutHistory),history:state.workoutHistory,session:activeSession,query:planQuery,filter:planFilter,expandedId:planExpandedId,icon:name=>svg(name,'tiny-icon')})}
  ${state.fitnessMode==='basic'?'':onlineWorkoutLibraryView()}
   <div class="section-head"><h2 class="section-title">Recent sessions</h2></div><div class="card">${recent.length?recent.map(w=>`<div class="list-entry"><div class="list-icon">${svg('check')}</div><div style="flex:1"><b>${escapeHtml(w.name)}</b><div class="small muted">${dateDisplay(w.date)} · ${w.sets} working sets</div></div><span class="strong">${w.durationMin} min</span></div>`).join(''):'<p class="muted small">No sessions yet. The barbell is patient, but not that patient.</p>'}</div>`;
 }
@@ -1995,6 +1999,8 @@ async function handleAction(el,event){const a=el.dataset.action;if(a==='close-mo
  case 'delete-saved-meal':state.savedMeals=(state.savedMeals||[]).filter(m=>m.id!==el.dataset.id);await commit();notify('Saved meal removed.');break;
  case 'repeat-food':{let x=state.food.find(x=>x.id===el.dataset.id);if(x){state.food.push({...x,id:uid(),date:today()});await commit();notify('Added to today’s food diary');}break;}
  case 'begin-template':beginWorkout(el.dataset.id);break;
+ case 'plan-expand':planExpandedId=String(planExpandedId)===String(el.dataset.id)?null:el.dataset.id;haptic('tap');render();break;
+ case 'plan-filter':planFilter=el.dataset.filter||'all';planExpandedId=null;render();break;
  case 'create-template':modal={type:'new-template'};render();break;
  case 'toggle-history':historyPanel=(historyPanel===(tab==='nutrition'?'food':'workouts'))?null:(tab==='nutrition'?'food':'workouts');window.scrollTo({top:0,behavior:'instant'});render();break;
  case 'history-close':historyPanel=null;window.scrollTo({top:0,behavior:'instant'});render();break;
@@ -2538,6 +2544,19 @@ function revealPlanEditor(id){
  if(tab!=='workouts'||modal||!state.templates.some(t=>t.id===id))return;
  planActionsId=id;haptic('hold');render();
 }
+// v3.25: search the Workouts list as you type, without re-rendering the page.
+document.addEventListener('input',event=>{
+ const input=event.target.closest?.('[data-plan-search]');if(!input)return;
+ planQuery=input.value;
+ const q=planQuery.trim().toLowerCase().split(/\s+/).filter(Boolean);
+ let shown=0;
+ for(const row of document.querySelectorAll('[data-plan-row]')){
+  const okFilter=planFilter==='all'||String(row.dataset.focus||'').split(' ').includes(planFilter);
+  const okQuery=q.every(w=>String(row.dataset.search||'').includes(w));
+  row.hidden=!(okFilter&&okQuery);if(!row.hidden)shown++;
+ }
+ const none=document.querySelector('.wl-none');if(none)none.hidden=shown>0;
+});
 document.addEventListener('pointerdown',event=>{
  if(event.button!==0||tab!=='workouts'||modal||state.session&&!state.session.minimized)return;
  const card=event.target.closest('[data-plan-card]');

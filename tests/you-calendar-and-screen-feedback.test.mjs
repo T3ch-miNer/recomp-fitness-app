@@ -103,7 +103,7 @@ test('the floating workout bar returns on Workouts and steps aside near the in-p
  assert.match(app,/new IntersectionObserver/);
  assert.match(read('scroll-chrome.css'),/\.floating-workout\.on-workouts\.near-notice\{opacity:0/);
  assert.doesNotMatch(app,/Another plan requires your choice/);
- assert.match(app,/'Continue workout':'Start workout'/);
+ assert.match(app+read('workout-list.js'),/'Continue workout':'Start workout'/);
  assert.match(native,/html\.recomp-native body::before\{/);
  assert.match(native,/html\.recomp-native #recomp-bottom-dock\.bottom-nav\.premium-dock\{\s*-webkit-backdrop-filter:none!important/);
 });

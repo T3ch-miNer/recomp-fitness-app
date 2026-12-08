@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {orderedWorkoutPlans,workoutHistoryHtml} from '../history-view.js';
+import {renderWorkoutList} from '../workout-list.js';
 import {CACHE,APP_SCRIPT} from './release.mjs';
 
 const read=name=>readFileSync(new URL('../'+name,import.meta.url),'utf8');
@@ -15,7 +16,7 @@ const start=app.indexOf('function workoutView(){');
 const end=app.indexOf('function elapsed(',start);
 assert.ok(start>=0&&end>start,'workout plan view present');
 const viewBuilder=new Function('state','heading','svg','escapeHtml','planActionsId',
- 'elapsed','dateDisplay','activeWorkoutView','historyPanel','workoutHistoryHtml','orderedWorkoutPlans','onlineWorkoutLibraryView','historyHeaderButton','planSubtitle',
+ 'elapsed','dateDisplay','activeWorkoutView','historyPanel','workoutHistoryHtml','orderedWorkoutPlans','onlineWorkoutLibraryView','historyHeaderButton','planSubtitle','renderWorkoutList','planQuery','planFilter','planExpandedId',
  app.slice(start,end)+'\nreturn workoutView;');
 const planSubtitle=new Function(app.match(/function planSubtitle[^\n]*/)[0]+'\nreturn planSubtitle;')();
 const htmlEscape=x=>String(x??'').replace(/[&<>"']/g,c=>({
@@ -26,7 +27,7 @@ const workoutView=viewBuilder(
   {id:'fts-workout-1',name:'Workout 1 · Leg Day',subtitle:'FTS · 1 exercise',items:[['a','Leg Press',3,10,100,90,[]]]}
  ]},
  ()=>'<header>Workouts</header>',()=>'<svg></svg>',
- htmlEscape,null,()=>'',()=>'',()=>'',null,workoutHistoryHtml,orderedWorkoutPlans,()=>'',kind=>`<button data-action="toggle-history" data-kind="${kind}"></button>`,planSubtitle)();
+ htmlEscape,null,()=>'',()=>'',()=>'',null,workoutHistoryHtml,orderedWorkoutPlans,()=>'',kind=>`<button data-action="toggle-history" data-kind="${kind}"></button>`,planSubtitle,renderWorkoutList,'','all',null)();
 
 const beginFab=app.indexOf("${!active&&(tab==='nutrition'||(tab==='body'&&!photoComparing)||tab==='workouts')?");
 const endFab=app.indexOf('${state.session&&!active?',beginFab);
@@ -39,7 +40,8 @@ const fabExprOk=app.slice(beginFab,endFab).includes('quickAddHtml()');
 const fab=(tab,{active=false,session=null,open=false}={})=>(!active&&['nutrition','body','workouts'].includes(tab))?makeQuickAdd(tab,{session},()=>'<svg></svg>',x=>String(x),open,'Lunch'):'';
 
 test('New plan is removed from Workouts heading but plan cards stay intact',()=>{
- assert.match(workoutView,/Your workout plans/);
+ assert.match(workoutView,/Up next/);
+ assert.match(workoutView,/data-plan-search/);
  assert.doesNotMatch(workoutView,/New plan/);
  assert.doesNotMatch(workoutView,/data-action="create-template"/);
  assert.match(workoutView,/Workout 1/);
@@ -91,9 +93,9 @@ test('updated offline shell installs the Plan FAB code',()=>{
 });
 
 test('Phase 1: History sits in the page header and plan cards show the exercise count once',()=>{
- assert.match(app,/heading\('Lift something\.','Heavy things, repeated, on purpose\.',historyHeaderButton\('workouts'\)\)/);
+ assert.match(app,/heading\('Workouts','',historyHeaderButton\('workouts'\)\)/);
  assert.match(app,/heading\('Fuel up\.','Logging beats guessing\. Every single time\.',historyHeaderButton\('food'\)\)/);
- assert.match(workoutView,/1 exercise · FTS</);
+ assert.match(workoutView,/1 exercise · Straight sets · Not done yet/);
  assert.doesNotMatch(workoutView,/exercise · FTS · 1 exercise/);
  assert.equal(planSubtitle('Foundation · 6 exercises'),'Foundation');
  assert.equal(planSubtitle('Custom plan'),'Custom plan');
