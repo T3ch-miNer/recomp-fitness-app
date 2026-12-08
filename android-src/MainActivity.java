@@ -9,6 +9,7 @@ import com.recomp.health.RecompWellbeingPlugin;
 import com.recomp.health.RecompWearPlugin;
 import com.recomp.health.RecompWidgetPlugin;
 import com.recomp.health.RecompSystemPlugin;
+import com.recomp.health.RecompDrivePlugin;
 
 public class MainActivity extends BridgeActivity {
     @Override
@@ -19,6 +20,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(RecompWearPlugin.class);
         registerPlugin(RecompWidgetPlugin.class);
         registerPlugin(RecompSystemPlugin.class);
+        registerPlugin(RecompDrivePlugin.class);
         super.onCreate(savedInstanceState);
         // Clerk's default callback includes the actual installed package name,
         // including the ".beta" suffix used by CI debug builds.
