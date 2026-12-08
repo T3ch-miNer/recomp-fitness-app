@@ -14,7 +14,7 @@ function holdControls(session,e,i,round,set){
  }
  return `<button type="button" class="btn primary block giant-hold-start" data-action="hold-start" data-ex="${i}" data-set="${round}">▶ Start ${seconds>=60&&seconds%60===0?seconds/60+' min':seconds+' s'} timer</button>`;
 }
-export function renderGiantSetView(session,{picture=()=>''}={}){
+export function renderGiantSetView(session,{picture=()=>'',hint=()=>'',workoutNotes=''}={}){
  const groups=getGiantGroups(session);
  if(!groups.length)return '';
  const cursor=pickGiantCursor(session,groups);
@@ -35,38 +35,51 @@ export function renderGiantSetView(session,{picture=()=>''}={}){
   const ref=safe(e.ref||selected.id+(ordinal+1));
   const value=safe(set?.kg),reps=safe(set?.reps);
   const unit=e.unit==='seconds'?'sec':e.unit==='minutes'?'min':'reps';
-  return `<article class="giant-exercise ${active?'is-active':''} ${done?'is-done':''}">
-   <button type="button" class="giant-exercise-top" data-action="giant-exercise" data-ex="${i}" aria-current="${active?'step':'false'}">
-    <span class="giant-exercise-number">${done?'✓':ordinal+1}</span>
-    <span class="giant-exercise-info"><b>${ref} · ${safe(e.name)}</b><small>${alternateOf!=null?'Optional choice instead of '+safe(primary)+' · ':done?'Completed · ':active?'Current · ':'Up next · '}${target}</small></span>
-    <span class="giant-exercise-status">${done?'Done':alternateOf!=null?'Option':active?'Now':'View'}</span>
-   </button>
-   ${active?`${picture(e.name,i)}<div class="giant-active-fields">
-    <div class="giant-input-pair">
-     <label><span>Weight (kg)</span><input class="input set-input" data-setfield="kg" data-ex="${i}" data-set="${round}" aria-label="Weight for ${safe(e.name)} round ${round+1}" type="number" inputmode="decimal" min="0" step="0.5" value="${Number(set.kg)>0?value:''}" placeholder="—"/></label>
-     <label><span>${unit==='sec'?'Seconds':unit==='min'?'Minutes':'Reps'}</span><input class="input set-input" data-setfield="reps" data-ex="${i}" data-set="${round}" aria-label="${unit} for ${safe(e.name)} round ${round+1}" type="number" inputmode="numeric" min="0" step="1" value="${reps}"/></label>
+  // v3.26: the exercise you're on comes first and is compact. Name, then the
+  // weight/reps boxes and Complete, then the picture. Coach notes sit behind ⓘ.
+  if(active){
+   const note=String(e.notes||'').trim(),extra=String(workoutNotes||'').trim();
+   const info=note||extra?`<details class="wk-info"><summary aria-label="Coach note for ${safe(e.name)}" title="Coach note">i</summary><div class="wk-info-pop" role="note">${note?`<b>Coach note</b><p>${safe(note)}</p>`:''}${extra?`<b>Workout notes</b><p>${safe(extra)}</p>`:''}</div></details>`:'';
+   return `<article class="giant-exercise is-active wk-now ${done?'is-done':''}" aria-current="step">
+    <div class="wk-now-top"><span class="wk-now-label">Now · ${ref}</span>${info}<span class="wk-now-set">${phase} ${round+1} of ${selected.rounds}</span></div>
+    <h3 class="wk-now-name">${safe(e.name)}</h3>
+    <p class="wk-now-target">${alternateOf!=null?'Optional choice instead of '+safe(primary)+' · ':''}${target}</p>
+    ${hint(e,i)?`<div class="wk-now-hint">${hint(e,i)}</div>`:''}
+    <div class="giant-active-fields">
+     <div class="giant-input-pair">
+      <label><span>Weight (kg)</span><input class="input set-input" data-setfield="kg" data-ex="${i}" data-set="${round}" aria-label="Weight for ${safe(e.name)} round ${round+1}" type="number" inputmode="decimal" min="0" step="0.5" value="${Number(set.kg)>0?value:''}" placeholder="—"/></label>
+      <label><span>${unit==='sec'?'Seconds':unit==='min'?'Minutes':'Reps'}</span><input class="input set-input" data-setfield="reps" data-ex="${i}" data-set="${round}" aria-label="${unit} for ${safe(e.name)} round ${round+1}" type="number" inputmode="numeric" min="0" step="1" value="${reps}"/></label>
+     </div>
+     ${holdControls(session,e,i,round,set)}
+     <button type="button" class="btn ${done?'giant-undo':holdSecondsFor(e,set)?'ghost':'primary'} block giant-complete" data-action="tick-set" data-ex="${i}" data-set="${round}">${done?'Undo completed set':'✓ Complete & next exercise'}</button>
     </div>
-    ${holdControls(session,e,i,round,set)}
-    <button type="button" class="btn ${done?'giant-undo':holdSecondsFor(e,set)?'ghost':'primary'} block giant-complete" data-action="tick-set" data-ex="${i}" data-set="${round}">${done?'Undo completed set':'✓ Complete & next exercise'}</button>
+    ${picture(e.name,i)}
     <div class="giant-quick-actions">
      <button class="btn ghost" data-action="exercise-video" data-index="${i}">Demonstration</button>
-     <button class="btn ghost" data-action="exercise-notes" data-index="${i}">Notes</button>
+     <button class="btn ghost" data-action="exercise-notes" data-index="${i}">My notes</button>
     </div>
-    ${e.notes?`<p class="hint giant-coach-cue">${safe(e.notes)}</p>`:''}
-   </div>`:''}
+   </article>`;
+  }
+  return `<article class="giant-exercise ${done?'is-done':''}">
+   <button type="button" class="giant-exercise-top" data-action="giant-exercise" data-ex="${i}" aria-current="false">
+    <span class="giant-exercise-number">${done?'✓':safe(ref)}</span>
+    <span class="giant-exercise-info"><b>${safe(e.name)}</b><small>${alternateOf!=null?'Optional choice instead of '+safe(primary)+' · ':done?'Completed · ':''}${target}</small></span>
+    <span class="giant-exercise-status">${done?'Done':alternateOf!=null?'Option':'›'}</span>
+   </button>
   </article>`;
- }).join('');
+ });
+ const activeAt=available.findIndex(({index})=>index===cursor.index);
+ const nowHtml=activeAt>=0?steps[activeAt]:'';
+ const restHtml=steps.filter((_,k)=>k!==activeAt).join('');
  return `<section class="giant-tracker" aria-label="Exercise group tracker">
-  <div class="giant-tracker-top">
-   <div><span class="eyebrow">ROUND-BASED TRACKER</span><h2>Group ${safe(selected.id)} <span class="giant-muted">· ${type}</span></h2><p>${selected.items.length} exercise${selected.items.length!==1?'s':''} · ${selected.rounds} ${phase.toLowerCase()}${selected.rounds!==1?'s':''} · ${completeRounds} complete</p></div>
-   <div class="giant-round-count"><b>${round+1}/${selected.rounds}</b><small>Current ${phase.toLowerCase()}</small></div>
+  <div class="giant-tracker-top wk-track">
+   <span><b>Group ${safe(selected.id)}</b> · ${type}</span><span>${phase} ${round+1} of ${selected.rounds} · ${roundDone}/${required.length} done</span>
   </div>
   <div class="giant-group-tabs" role="group" aria-label="Choose exercise group">${groups.map(g=>`<button type="button" data-action="giant-group" data-group="${safe(g.id)}" aria-pressed="${g.id===selected.id}" class="${g.id===selected.id?'selected':''}">Group ${safe(g.id)}${Array.from({length:g.rounds},(_,r)=>isRoundDone(g,r)).every(Boolean)?' ✓':''}</button>`).join('')}</div>
   <div class="giant-round-tabs" role="group" aria-label="Choose ${phase.toLowerCase()}">${Array.from({length:selected.rounds},(_,r)=>`<button type="button" data-action="giant-round" data-round="${r}" aria-pressed="${r===round}" class="${r===round?'selected':''} ${isRoundDone(selected,r)?'done':''}">${phase} ${r+1}${isRoundDone(selected,r)?' ✓':''}</button>`).join('')}</div>
-  <div class="giant-round-progress" role="status">${phase} ${round+1}: ${roundDone} of ${required.length} exercise${required.length!==1?'s':''} completed</div>
   ${completeRounds===selected.rounds?`<div class="giant-round-done is-final" role="status"><b>✓ Group ${safe(selected.id)} complete</b><span>All ${selected.rounds} ${phase.toLowerCase()}${selected.rounds!==1?'s':''} done. Move on to the next group.</span></div>`:round>0&&isRoundDone(selected,round-1)&&roundDone===0?`<div class="giant-round-done" role="status"><b>✓ ${phase} ${round} of ${selected.rounds} complete</b><span>${selected.kind==='single'?'Rest, then do set '+(round+1)+'.':'Repeat the circuit from '+safe(available[0]?.exercise.ref||selected.id+'1')+' for '+phase.toLowerCase()+' '+(round+1)+'.'}</span></div>`:''}
-  <div class="giant-exercises">${steps}</div>
-  <div class="giant-round-foot"><span>${isRoundDone(selected,round)?phase+' completed. Rest as needed before continuing.':selected.kind==='single'?'Complete the set, then continue to the next one.':'Complete the exercises shown in order.'}</span></div>
+  <div class="giant-exercises">${nowHtml}${restHtml?`<p class="wk-next-label">Up next in this ${phase.toLowerCase()}</p>${restHtml}`:''}</div>
+  ${isRoundDone(selected,round)?`<p class="giant-other-note">${phase} completed. Rest as needed before continuing.</p>`:''}
   ${selected.kind==='mixed'?'<p class="giant-other-note">Different numbers of sets are recorded. Later stages show only exercises with a corresponding set. Some movements may be alternatives, so check your coach notes.</p>':''}
   ${selected.kind==='sequence'?'<p class="giant-other-note">Each stage follows the original rep sequence. These are not extra rounds.</p>':''}
   ${selected.notes?`<p class="giant-other-note">${safe(selected.notes)}</p>`:''}

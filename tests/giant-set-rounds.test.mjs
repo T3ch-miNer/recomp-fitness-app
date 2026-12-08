@@ -45,7 +45,7 @@ test('Workout 17 shows all four groups, with Group D as a single-round core fini
  const finisher=renderGiantSetView(session);
  assert.match(finisher,/Group D/);
  assert.match(finisher,/Single-round finisher/);
- assert.match(finisher,/1\/1/);
+ assert.match(finisher,/Round 1 of 1/);
  for(const name of ['Crunches','Leg Raise','Russian Twists'])assert.match(finisher,new RegExp(name));
  assert.deepEqual(session.exercises,before.exercises,'rendering must not change the prescribed sets');
  assert.equal(d.items[0].exercise.sets[0].done,false);
