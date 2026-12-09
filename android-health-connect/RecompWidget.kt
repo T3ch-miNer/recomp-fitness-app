@@ -43,7 +43,7 @@ class RecompTodayWidget : AppWidgetProvider() {
         today.put("water", today.optInt("water") + ml)
         prefs.edit().putString("pendingWater", pending.toString()).putString("today", today.toString()).apply()
         refreshAll(context)
-        RecompWidgetPlugin.instance?.notifyListeners("widgetWater", JSObject().put("ml", ml), true)
+        RecompWidgetPlugin.instance?.waterTapped(ml)
     }
 
     companion object {
@@ -118,6 +118,9 @@ class RecompWidgetPlugin : Plugin() {
         activity?.intent?.removeExtra(WIDGET_ACTION_EXTRA)
     }
     override fun handleOnDestroy() { if (instance === this) instance = null }
+
+    // Called by the widget when water is tapped while the app is open.
+    fun waterTapped(ml: Int) { notifyListeners("widgetWater", JSObject().put("ml", ml), true) }
 
     override fun handleOnNewIntent(intent: Intent) {
         super.handleOnNewIntent(intent)
