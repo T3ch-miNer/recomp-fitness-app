@@ -1,0 +1,17 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "dark-glow",
+        "value": "*",
+        "files": [
+          ".scratch/widgets.html"
+        ],
+        "createdAt": "2026-12-09T11:24:58.646Z",
+        "reason": "user confirmed: on 8 Dec they said the app's purple glow looks better than the flatter mockup and asked to keep it; widget mockups match that look"
+      }
+    ]
+  }
+}

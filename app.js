@@ -27,7 +27,7 @@ import {reopenCompletedWorkout,saveSessionDetails} from './workout-recovery.js';
 import {nextScrollChromeState} from './scroll-chrome.js';
 import {warmupView,WARMUP_VIDEO_ID} from './warmup.js';
 import {orderedWorkoutPlans,workoutHistoryHtml,foodHistoryHtml} from './history-view.js';
-import {renderWorkoutList} from './workout-list.js';
+import {renderWorkoutList,planMethod,lastDoneText} from './workout-list.js';
 import {nextAvailableGroup,listCustomGiantSets,saveCustomGiantSet,removeCustomGiantSet} from './custom-giant-sets.js';
 import {confirmationHtml} from './confirmation-dialog.js';
 import * as cloud from './cloud.js';
@@ -827,7 +827,7 @@ function workoutView(){
  return `${heading('Workouts','',historyHeaderButton('workouts'))}
  ${state.fitnessMode==='basic'&&state.basicProgramme?`<div class="card stack basic-programme-card"><b>Your four-week programme · ${escapeHtml(state.basicProgramme.title)}</b><p class="small muted">${state.basicProgramme.days} sessions each week · Suggested: ${state.basicProgramme.daysOfWeek.map(d=>escapeHtml(d)).join(', ')}. Move days to suit your schedule.</p><p class="small muted">${escapeHtml(state.basicProgramme.description)}</p><details><summary>Four-week progression</summary>${state.basicProgramme.progression.map(p=>`<p class="small muted">${escapeHtml(p)}</p>`).join('')}</details><button type="button" class="btn" data-action="basic-profile">Edit my Basic plan</button></div>`:''}
  ${activeSession?`<div class="card row space active-session-notice"><div><b>${escapeHtml(activeSession.name)} is in progress</b><div class="small muted"><span class="elapsed">${elapsed(activeSession.startedAt)}</span> elapsed · your sets are saved</div></div><button class="btn primary" data-action="resume-workout">Continue</button></div>`:''}
- ${renderWorkoutList({plans:orderedWorkoutPlans((state.fitnessMode==='basic'?state.templates.filter(t=>isCustomPlan(t)||(state.basicProfile?Boolean(t.basicGenerated):(t.id==='A'||t.id==='B'))):state.personalPlanActive?state.templates.filter(t=>t.personalImported||isCustomPlan(t)):state.templates),state.workoutHistory),history:state.workoutHistory,session:activeSession,query:planQuery,filter:planFilter,expandedId:planExpandedId,icon:name=>svg(name,'tiny-icon')})}
+ ${renderWorkoutList({plans:visiblePlans(),history:state.workoutHistory,session:activeSession,query:planQuery,filter:planFilter,expandedId:planExpandedId,icon:name=>svg(name,'tiny-icon')})}
  ${state.fitnessMode==='basic'?'':onlineWorkoutLibraryView()}
   <div class="section-head"><h2 class="section-title">Recent sessions</h2></div><div class="card">${recent.length?recent.map(w=>`<div class="list-entry"><div class="list-icon">${svg('check')}</div><div style="flex:1"><b>${escapeHtml(w.name)}</b><div class="small muted">${dateDisplay(w.date)} · ${w.sets} working sets</div></div><span class="strong">${w.durationMin} min</span></div>`).join(''):'<p class="muted small">No sessions yet. The barbell is patient, but not that patient.</p>'}</div>`;
 }
@@ -1412,8 +1412,15 @@ function publishWear(){if(!wearSync.available||!state)return;wearSync.publish(()
  return buildWearState(state.session||null,{steps:a.steps,stepsGoal:g.steps,kcal:f.calories,kcalGoal:g.calories,protein:f.protein,proteinGoal:g.protein},{accent});});}
 // v3.19 "Recomp today" home-screen widget. Android only; quietly skipped elsewhere.
 let widgetLast='',widgetTimer=null;
+// The plans shown on the Workouts page, in up-next order (also used by the widget).
+function visiblePlans(){return orderedWorkoutPlans((state.fitnessMode==='basic'?state.templates.filter(t=>isCustomPlan(t)||(state.basicProfile?Boolean(t.basicGenerated):(t.id==='A'||t.id==='B'))):state.personalPlanActive?state.templates.filter(t=>t.personalImported||isCustomPlan(t)):state.templates),state.workoutHistory);}
 function widgetSnapshot(){
  const a=activityToday(),f=nutritionTotals(),g=state.goals||{},s=state.session,now=today();
+ const water={water:Math.round(waterSum()),waterGoal:Math.round(n(g.water)),waterStep:Math.round(n(state.waterDefault,250)||250)};
+ // v3.28: the widget leads with the plan that's up next, like the Workouts page.
+ const plans=visiblePlans();
+ if(s){const sets=s.exercises.flatMap(e=>e.sets);return {kicker:'WORKOUT IN PROGRESS',title:s.name,subtitle:`${sets.filter(x=>x.done).length} of ${sets.length} sets done · tap to continue`,startLabel:'Continue',steps:Math.round(a.steps||0),stepsGoal:Math.round(g.steps||0),kcal:Math.round(f.calories||0),kcalGoal:Math.round(g.calories||0),protein:Math.round(f.protein||0),proteinGoal:Math.round(g.protein||0),...water};}
+ if(plans.length){const p=plans[0];return {kicker:'TODAY · UP NEXT',title:p.name,subtitle:[`${p.items.length} exercise${p.items.length===1?'':'s'}`,planMethod(p),lastDoneText(p,state.workoutHistory)].join(' · '),startLabel:'Start workout',steps:Math.round(a.steps||0),stepsGoal:Math.round(g.steps||0),kcal:Math.round(f.calories||0),kcalGoal:Math.round(g.calories||0),protein:Math.round(f.protein||0),proteinGoal:Math.round(g.protein||0),...water};}
  const weekStartIso=(()=>{const d=new Date(now+'T12:00:00');d.setDate(d.getDate()-((d.getDay()+6)%7));return d.toISOString().slice(0,10);})();
  const thisWeek=(state.workoutHistory||[]).filter(w=>w.date>=weekStartIso&&w.date<=now).length;
  let title,subtitle;
@@ -1421,7 +1428,33 @@ function widgetSnapshot(){
  else{const last=[...(state.workoutHistory||[])].sort((x,y)=>String(y.date).localeCompare(String(x.date)))[0];
   title=thisWeek?`${thisWeek} workout${thisWeek===1?'':'s'} this week`:'No workouts yet this week';
   if(last){const days=Math.round((new Date(now+'T12:00:00')-new Date(last.date+'T12:00:00'))/86400000);subtitle=`Last: ${last.name} · ${days===0?'today':days===1?'yesterday':days+' days ago'}`;}else subtitle='Tap to plan your first session';}
- return {title,subtitle,steps:Math.round(a.steps||0),stepsGoal:Math.round(g.steps||0),kcal:Math.round(f.calories||0),kcalGoal:Math.round(g.calories||0),protein:Math.round(f.protein||0),proteinGoal:Math.round(g.protein||0)};
+ return {kicker:'RECOMP · TODAY',title,subtitle,startLabel:'Plan a workout',steps:Math.round(a.steps||0),stepsGoal:Math.round(g.steps||0),kcal:Math.round(f.calories||0),kcalGoal:Math.round(g.calories||0),protein:Math.round(f.protein||0),proteinGoal:Math.round(g.protein||0),...water};
+}
+// v3.28: water tapped on the home-screen widget, and its Start / Food buttons.
+let widgetSyncing=false;
+async function takeWidgetInput(){
+ const p=globalThis.Capacitor?.Plugins?.RecompWidget;if(!p||!state||widgetSyncing)return;
+ widgetSyncing=true;
+ try{
+  const r=await p.takePendingWater?.();
+  const entries=(r?.entries||[]).filter(e=>n(e.ml)>0);
+  if(entries.length){
+   for(const e of entries){const d=new Date(n(e.at)||Date.now());const day=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;state.water.push({id:uid(),date:day,ml:Math.round(n(e.ml)),source:'widget'});}
+   await commit();
+   const total=entries.reduce((t,e)=>t+n(e.ml),0);notify(`${num(total)} ml of water added from your widget.`);
+  }
+  const a=(await p.takeAction?.())?.action;
+  if(a)await runWidgetAction(a);
+ }catch(err){console.warn('Widget hand-off failed:',err);}
+ finally{widgetSyncing=false;}
+}
+async function runWidgetAction(action){
+ if(action==='log-food'){launchNutrition('search',mealForHour());return;}
+ if(action==='start-workout'){
+  if(state.session){resumeWorkout();return;}
+  const plan=visiblePlans()[0];
+  if(plan?.items?.length)beginWorkout(plan.id);else{tab='workouts';render();}
+ }
 }
 function publishWidget(){
  const p=globalThis.Capacitor?.Plugins?.RecompWidget;if(!p?.updateToday||!state)return;
@@ -2830,6 +2863,8 @@ async function init(){try{
  if(isNativeApp()&&!permissionSetupDone()){let tries=0;const t=window.setInterval(()=>{tries++;if(permissionSetupDone()){window.clearInterval(t);return;}const busy=document.querySelector('#recomp-first-run,#recomp-personal-journey,#recomp-daily-tasks-prompt,.basic-onboarding,.modal-shade,.nf-overlay,.perm-overlay');if(!busy&&state){window.clearInterval(t);openPermissionSetup({onDone:()=>refreshNativeStatus()});}else if(tries>300)window.clearInterval(t);},2000);}
  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&tab==='settings'&&['connected','permissions'].includes(settingsPage))refreshNativeStatus();});
  if(isNativeApp())refreshNativeStatus();
+ // v3.28: pick up water and button taps from the home-screen widget.
+ if(isNativeApp()){takeWidgetInput();try{const w=window.Capacitor?.Plugins?.RecompWidget;w?.addListener?.('widgetAction',()=>takeWidgetInput());w?.addListener?.('widgetWater',()=>{if(!document.hidden)takeWidgetInput();});}catch{}document.addEventListener('visibilitychange',()=>{if(!document.hidden)takeWidgetInput();});}
  // Quiet automatic backup on the APK, a few seconds after opening.
  window.setTimeout(()=>{runAutoBackup().catch(console.warn);},4000);
 window.matchMedia?.('(prefers-color-scheme: dark)')?.addEventListener?.('change',()=>{if(themeChoice()==='system'){applyTheme();render();}});

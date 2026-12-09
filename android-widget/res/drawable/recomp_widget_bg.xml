@@ -1,6 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
-<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
-    <solid android:color="#F214122A" />
-    <stroke android:width="1dp" android:color="#2EFFFFFF" />
-    <corners android:radius="24dp" />
-</shape>
+<!-- v3.28: the app's dark panel with a soft purple glow in the top-left corner. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="rectangle">
+            <solid android:color="#F2100E22" />
+            <corners android:radius="26dp" />
+            <stroke android:width="1dp" android:color="#38A396FF" />
+        </shape>
+    </item>
+    <item>
+        <shape android:shape="rectangle">
+            <gradient android:type="radial" android:gradientRadius="230dp" android:centerX="0.0" android:centerY="0.0"
+                android:startColor="#559378FF" android:centerColor="#1A6331FB" android:endColor="#006331FB" />
+            <corners android:radius="26dp" />
+        </shape>
+    </item>
+</layer-list>
