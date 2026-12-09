@@ -16,18 +16,19 @@ const start=app.indexOf('function workoutView(){');
 const end=app.indexOf('function elapsed(',start);
 assert.ok(start>=0&&end>start,'workout plan view present');
 const viewBuilder=new Function('state','heading','svg','escapeHtml','planActionsId',
- 'elapsed','dateDisplay','activeWorkoutView','historyPanel','workoutHistoryHtml','orderedWorkoutPlans','onlineWorkoutLibraryView','historyHeaderButton','planSubtitle','renderWorkoutList','planQuery','planFilter','planExpandedId',
+ 'elapsed','dateDisplay','activeWorkoutView','historyPanel','workoutHistoryHtml','orderedWorkoutPlans','onlineWorkoutLibraryView','historyHeaderButton','planSubtitle','renderWorkoutList','planQuery','planFilter','planExpandedId','visiblePlans',
  app.slice(start,end)+'\nreturn workoutView;');
 const planSubtitle=new Function(app.match(/function planSubtitle[^\n]*/)[0]+'\nreturn planSubtitle;')();
 const htmlEscape=x=>String(x??'').replace(/[&<>"']/g,c=>({
  '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
 }[c]));
-const workoutView=viewBuilder(
- {session:null,workoutHistory:[],templates:[
+const fakeState={session:null,workoutHistory:[],templates:[
   {id:'fts-workout-1',name:'Workout 1 · Leg Day',subtitle:'FTS · 1 exercise',items:[['a','Leg Press',3,10,100,90,[]]]}
- ]},
+ ]};
+const workoutView=viewBuilder(
+ fakeState,
  ()=>'<header>Workouts</header>',()=>'<svg></svg>',
- htmlEscape,null,()=>'',()=>'',()=>'',null,workoutHistoryHtml,orderedWorkoutPlans,()=>'',kind=>`<button data-action="toggle-history" data-kind="${kind}"></button>`,planSubtitle,renderWorkoutList,'','all',null)();
+ htmlEscape,null,()=>'',()=>'',()=>'',null,workoutHistoryHtml,orderedWorkoutPlans,()=>'',kind=>`<button data-action="toggle-history" data-kind="${kind}"></button>`,planSubtitle,renderWorkoutList,'','all',null,()=>orderedWorkoutPlans(fakeState.templates,fakeState.workoutHistory))();
 
 const beginFab=app.indexOf("${!active&&(tab==='nutrition'||(tab==='body'&&!photoComparing)||tab==='workouts')?");
 const endFab=app.indexOf('${state.session&&!active?',beginFab);
