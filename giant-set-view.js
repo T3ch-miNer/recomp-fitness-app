@@ -33,6 +33,12 @@ function groupBreakHtml(session,selected){
   <button type="button" class="btn primary block" data-action="giant-start-group">I'm ready, start Group ${safe(selected.id)}</button>
  </section>`;
 }
+// v3.29.1: the same break card for Detailed view.
+export function groupBreakCard(session){
+ const b=session?.groupBreak;if(!b)return '';
+ const selected=getGiantGroups(session).find(g=>g.id===b.to);
+ return selected?`<div class="giant-break-detailed">${groupBreakHtml(session,selected)}</div>`:'';
+}
 export function renderGiantSetView(session,{picture=()=>'',hint=()=>'',workoutNotes=''}={}){
  const groups=getGiantGroups(session);
  if(!groups.length)return '';
