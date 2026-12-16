@@ -13,6 +13,18 @@ for(const file of await readdir(root)){
  await copyFile(join(root,file),join(output,file));
  files++;
 }
+// Folders the app loads at runtime. v3.29: the exercise drawings live in
+// exercise-art/ and were missing from the APK, so pictures never showed there.
+for(const dir of ['exercise-art']){
+ const src=join(root,dir),dest=join(output,dir);
+ await mkdir(dest,{recursive:true});
+ for(const file of await readdir(src)){
+  if(!['.json','.md','.svg','.webp','.png'].includes(extname(file).toLowerCase()))continue;
+  await copyFile(join(src,file),join(dest,file));files++;
+ }
+}
+const art=(await readdir(join(output,'exercise-art'))).filter(f=>f.endsWith('.json')).length;
+if(art<50)throw Error('Exercise drawings missing from the Android bundle: only '+art+' found');
 if(files<25)throw Error('The Android asset bundle is unexpectedly small: '+files+' files');
 console.log('Prepared '+files+' Recomp web assets for offline Android app, including the local Anime.js motion files.');
 
