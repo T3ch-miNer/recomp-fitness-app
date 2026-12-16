@@ -31,3 +31,10 @@ test('v3.29: manual entry accepts values per 100 g or per gram', async()=>{
  assert.match(src,/<option value="100">Per 100 g \/ 100 ml<\/option><option value="1">Per gram<\/option>/);
  assert.match(src,/const factor=basis==='100'\?eaten\/100:basis==='1'\?eaten:1;/);
 });
+
+test('v3.29.1: the group break fires in either view once a whole group is done', async()=>{
+ const src=await readFile(new URL('../app.js',import.meta.url),'utf8');
+ assert.match(src,/if\(ownGroup&&set\.done&&!ownWasDone&&groupFullyDone\(ownGroup\)\)/);
+ assert.match(src,/const allGroups=getGiantGroups\(s\)/);
+ assert.match(src,/\$\{!roundMode\?groupBreakCard\(s\):''\}/);
+});
