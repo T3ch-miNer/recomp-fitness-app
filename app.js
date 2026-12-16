@@ -1220,9 +1220,9 @@ if(modal.type==='barcode-portion')return barcodePortionView();
 if(modal.type==='food-photo')return photoMealView();
 if(modal.type==='food-search')return foodSearchView();
 if(modal.type==='food-portion')return foodPortionView();
-if(modal.type==='food')return modalShell('Log a meal',`${modalField('name','Food or meal name','','text','required maxlength="100"')}<div class="field"><label class="label">Meal</label><select class="input" name="meal">${['Breakfast','Lunch','Dinner','Snack'].map(m=>`<option ${m===(modal.meal||'Breakfast')?'selected':''}>${m}</option>`).join('')}</select></div><div class="field-row">${modalField('calories','Calories (kcal)',0,'number','min="0" required')}${modalField('protein','Protein (g)',0,'number','min="0" step="0.1"')}${modalField('carbs','Carbs (g)',0,'number','min="0" step="0.1"')}${modalField('fat','Fat (g)',0,'number','min="0" step="0.1"')}${modalField('fibre','Fibre (g)',0,'number','min="0" step="0.1"')}${modalField('date','Date',today(),'date','required')}</div><p class="hint">Enter values from the package or a reliable recipe estimate. For a mixed meal, add each food separately or use Photo meal.</p>`,'form-food','Add to diary');
+if(modal.type==='food')return modalShell('Log a meal',`${modalField('name','Food or meal name','','text','required maxlength="100"')}<div class="field"><label class="label">Meal</label><select class="input" name="meal">${['Breakfast','Lunch','Dinner','Snack'].map(m=>`<option ${m===(modal.meal||'Breakfast')?'selected':''}>${m}</option>`).join('')}</select></div><div class="field"><label class="label">Values are</label><select class="input" name="basis"><option value="total">For what I ate</option><option value="100">Per 100 g / 100 ml</option><option value="1">Per gram</option></select></div><div class="field"><label class="label">Amount eaten (g / ml)</label><input class="input" name="grams" type="number" min="0" max="5000" step="any" placeholder="Only needed for per 100 g or per gram"></div><div class="field-row">${modalField('calories','Calories (kcal)',0,'number','min="0" step="any" required')}${modalField('protein','Protein (g)',0,'number','min="0" step="0.1"')}${modalField('carbs','Carbs (g)',0,'number','min="0" step="0.1"')}${modalField('fat','Fat (g)',0,'number','min="0" step="0.1"')}${modalField('fibre','Fibre (g)',0,'number','min="0" step="0.1"')}${modalField('date','Date',today(),'date','required')}</div><p class="hint">Enter values from the package or a reliable recipe estimate. For a mixed meal, add each food separately or use Photo meal.</p>`,'form-food','Add to diary');
 if(modal.type==='weight')return modalShell('Add weekly weight',`${modalField('weight','Body weight (kg)',state.weights.at(-1)?.kg ?? '','number','step="0.1" min="20" max="400" required')}${modalField('date','Measurement date',today(),'date','required')}`,'form-weight','Save weigh-in');
-if(modal.type==='measure-wizard')return measureWizard({i:modal.i,values:modal.values,unit:measureUnit(),date:modal.date,last:state.measurements.at(-1)||{}});
+if(modal.type==='measure-wizard')return measureWizard({i:modal.i,values:modal.values,unit:measureUnit(),date:modal.date,last:lastMeasures()});
 if(modal.type==='measurement') {const old=state.measurements.at(-1)||{};return modalShell('Body measurements',`${modalField('date','Date',today(),'date','required')}<p class="hint">All body measurements below are in inches. Leave unknown values blank.</p><div class="field-row">${JOURNEY_MEASUREMENTS.map(([key,label])=>[key,label]).map(([k,l])=>modalField(k,l,old[k]??'','number','step="0.1" min="0"')).join('')}</div>`,'form-measurement','Save measurements');}
 if(modal.type==='photo-guide')return photoGuideView();
 if(modal.type==='photo')return modalShell('Add progress photo',`${modalField('date','Photo date',today(),'date','required')}<div class="field"><label class="label">View</label><select class="input" name="view"><option>Front</option><option>Left side</option><option>Right side</option><option>Back</option></select></div><div class="field"><label class="label">Choose photo</label><input class="input" type="file" name="photo" accept="image/*" required/></div><p class="hint">The photo is compressed locally and stored offline. It will only be uploaded if you connect and back up to your own cloud.</p>`,'form-photo','Save photo');
@@ -1414,6 +1414,15 @@ function publishWear(){if(!wearSync.available||!state)return;wearSync.publish(()
 let widgetLast='',widgetTimer=null;
 // The plans shown on the Workouts page, in up-next order (also used by the widget).
 function visiblePlans(){return orderedWorkoutPlans((state.fitnessMode==='basic'?state.templates.filter(t=>isCustomPlan(t)||(state.basicProfile?Boolean(t.basicGenerated):(t.id==='A'||t.id==='B'))):state.personalPlanActive?state.templates.filter(t=>t.personalImported||isCustomPlan(t)):state.templates),state.workoutHistory);}
+// Latest value of each measurement across all entries (stored in inches).
+// Height falls back to the profile height, so it's prefilled the first time.
+function lastMeasures(){
+ const out={};
+ for(const m of state.measurements||[])for(const [k,v] of Object.entries(m))if(k!=='id'&&k!=='date'&&v!==''&&v!=null&&Number(v)>0)out[k]=Number(v);
+ const cm=n(state.fitnessProfile?.heightCm)||n(state.basicProfile?.heightCm);
+ if(!out.height&&cm>0)out.height=Math.round(cm/2.54*10)/10;
+ return out;
+}
 function widgetSnapshot(){
  const a=activityToday(),f=nutritionTotals(),g=state.goals||{},s=state.session,now=today();
  const water={water:Math.round(waterSum()),waterGoal:Math.round(n(g.water)),waterStep:Math.round(n(state.waterDefault,250)||250)};
@@ -1603,6 +1612,16 @@ function tickSet(exI,setI){
     restSheet=false;restAlertedFor=null;
    }
    const next=nextIncompleteStep(groups,current);
+   // v3.29: a whole group just finished and another is waiting. Start the rest
+   // straight away and show what the next group needs, so kit can be set up.
+   if(!roundWasDone&&roundNowDone&&setI===group.rounds-1&&next&&next.group!==group.id){
+    const seconds=group.custom?Math.max(0,Math.min(900,Number(group.restSeconds)||90)):90;
+    s.rest={exerciseIndex:exI,endsAt:Date.now()+seconds*1000,paused:false,remainingMs:seconds*1000,totalSeconds:seconds,id:uid(),suggested:true,giantGroup:next.group,groupBreak:true};
+    s.groupBreak={from:group.id,to:next.group,at:Date.now()};
+    restSheet=false;restAlertedFor=null;
+    setTimeout(()=>document.querySelector('.giant-break')?.scrollIntoView({behavior:'smooth',block:'start'}),120);
+   }
+   if(s.groupBreak&&group.id===s.groupBreak.to)s.groupBreak=null;
    s.giantCursor=next||current;
    s.activeIndex=s.giantCursor.index;exerciseOpen=s.giantCursor.index;
   }else{s.giantCursor=current;s.activeIndex=exI;exerciseOpen=exI;}
@@ -1722,7 +1741,7 @@ function syncRestFloat(workoutOnScreen){
  const t=root.querySelector('.inline-timer');if(t)t.textContent=tmp.querySelector('.inline-timer').textContent;
 }
 function floatingRest(s){const total=Math.max(1,n(s.rest.totalSeconds??s.exercises?.[s.rest.exerciseIndex]?.restSeconds,60)),left=restLeft(),f=Math.max(0,Math.min(1,left/total));
- return `<div class="rest-float" role="timer" aria-label="Rest timer"><button type="button" class="rest-float-main" data-action="open-rest" aria-label="Open the full rest timer"><svg class="rest-float-ring" viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15.5" class="rest-float-track"/><circle cx="18" cy="18" r="15.5" class="rest-float-progress" data-rest-total="${total}" stroke-dasharray="97.4" stroke-dashoffset="${(97.4*(1-f)).toFixed(1)}"/></svg><span class="rest-float-text"><small>Rest</small><strong class="inline-timer">${clock(left)}</strong></span></button><span class="rest-float-actions"><button type="button" class="rest-float-btn" data-action="timer-plus" aria-label="Add 15 seconds">+15</button><button type="button" class="btn primary rest-float-btn is-skip" data-action="timer-skip">Skip</button></span></div>`;}
+ return `<div class="rest-float" role="timer" aria-label="Rest timer"><button type="button" class="rest-float-main" data-action="open-rest" aria-label="Open the full rest timer"><svg class="rest-float-ring" viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15.5" class="rest-float-track"/><circle cx="18" cy="18" r="15.5" class="rest-float-progress" data-rest-total="${total}" stroke-dasharray="97.4" stroke-dashoffset="${(97.4*(1-f)).toFixed(1)}"/></svg><span class="rest-float-text"><small>${s.rest.groupBreak&&s.rest.giantGroup?`Rest · Group ${escapeHtml(s.rest.giantGroup)} next`:'Rest'}</small><strong class="inline-timer">${clock(left)}</strong></span></button><span class="rest-float-actions"><button type="button" class="rest-float-btn" data-action="timer-plus" aria-label="Add 15 seconds">+15</button><button type="button" class="btn primary rest-float-btn is-skip" data-action="timer-skip">Skip</button></span></div>`;}
 function timerTick(){const s=state?.session;if(!s)return;holdTick(s);for(const el of document.querySelectorAll('.elapsed'))el.textContent=elapsed(s.startedAt);if(s.rest){let remaining=restLeft();for(const el of document.querySelectorAll('.inline-timer,#main-timer'))el.textContent=clock(remaining);for(const ring of document.querySelectorAll('.rest-float-progress')){const tot=Number(ring.dataset.restTotal)||60;ring.setAttribute('stroke-dashoffset',(97.4*(1-Math.max(0,Math.min(1,remaining/tot)))).toFixed(1));}const ringBar=document.getElementById('rest-ring-bar');if(ringBar)ringBar.style.strokeDashoffset=(REST_CIRC*(1-restFraction())).toFixed(1);if(remaining<=0&&!s.rest.paused){let id=s.rest.id;if(restAlertedFor!==id){restAlertedFor=id;chime();notify('Rest over. The bar misses you.');if(typeof Notification !== 'undefined' && Notification.permission==='granted' && navigator.serviceWorker?.controller){navigator.serviceWorker.ready.then(reg=>reg.showNotification('Rest complete',{body:'You’re ready for your next set.',icon:'./icon.svg',tag:'rest-complete'})).catch(()=>{});}}
 s.rest=null;restSheet=false;persist().then(render);}}}
 
@@ -2117,6 +2136,7 @@ async function handleAction(el,event){const a=el.dataset.action;if(a==='close-mo
   if(s.giantView==='rounds'&&!s.giantCursor)s.giantCursor=pickGiantCursor(s,getGiantGroups(s));
   render();await persist();break;
  }
+ case 'giant-start-group':{const s=state.session;if(!s)break;s.groupBreak=null;s.rest=null;restSheet=false;haptic('tap');await persist();render();setTimeout(()=>(document.querySelector('.wk-now')||document.body).scrollIntoView({behavior:'smooth',block:'start'}),60);break;}
  case 'giant-group':{
   const s=state.session,group=getGiantGroups(s).find(g=>g.id===el.dataset.group);if(!s||!group)break;
   let chosen=null;
@@ -2332,7 +2352,7 @@ async function onSubmit(form){let data=new FormData(form),id=form.id;
   state.food.push({id:uid(),date,name:food.name,meal,grams,foodId:food.id,foodSource:'recomp-estimate-v1',...values});
   foodMeal=meal;notify(`Added ${food.name} · ${grams} g`);
  }
- else if(id==='form-food'){let item={id:uid(),date:data.get('date'),name:String(data.get('name')).trim().slice(0,100),meal:data.get('meal')};for(let k of ['calories','protein','carbs','fat','fibre']){item[k]=n(data.get(k));if(item[k]<0||item[k]>100000)throw new Error('Check the nutrition amounts');}if(!item.name)throw new Error('Enter a food name');state.food.push(item);}
+ else if(id==='form-food'){let item={id:uid(),date:data.get('date'),name:String(data.get('name')).trim().slice(0,100),meal:data.get('meal')};const basis=String(data.get('basis')||'total'),eaten=n(data.get('grams'));if(basis!=='total'&&!(eaten>0&&eaten<=5000))throw new Error('Enter how many grams you ate');const factor=basis==='100'?eaten/100:basis==='1'?eaten:1;for(let k of ['calories','protein','carbs','fat','fibre']){const raw=n(data.get(k));if(raw<0||raw>100000)throw new Error('Check the nutrition amounts');item[k]=Math.round(raw*factor*10)/10;}if(basis!=='total')item.grams=eaten;if(!item.name)throw new Error('Enter a food name');state.food.push(item);}
  else if(id==='form-weight'){let kg=n(data.get('weight'));if(kg<20||kg>400)throw new Error('Enter a valid body weight');state.weights.push({id:uid(),date:data.get('date'),kg});}
  else if(id==='form-measurement'){let m={id:uid(),date:data.get('date')};for(const [k] of JOURNEY_MEASUREMENTS){let val=data.get(k);m[k]=val===''?'':n(val);}state.measurements.push(m);}
  else if(id==='form-photo'){const file=data.get('photo');if(!(file instanceof File)||!file.size)throw new Error('Choose a photograph');if(file.size>40*1024*1024)throw new Error('Photo is too large (maximum 40 MB)');if(!file.type.startsWith('image/'))throw new Error('Choose an image file');const blob=await makePhotoJpeg(file);await savePhotoBlob(blob,data.get('date'),data.get('view'));return;}

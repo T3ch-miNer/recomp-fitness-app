@@ -5,7 +5,7 @@
 // Row: id, name, search words, category, [kcal, protein, carbs, fat, fibre] per 100 g, typical grams, portion label.
 const ROWS=[
  // Eggs
- ['two-boiled-eggs','Boiled eggs (2)','two hard boiled eggs anda','Eggs',[155,12.6,1.1,10.6,0],100,'2 large eggs'],
+ ['two-boiled-eggs','Boiled eggs','two hard boiled eggs anda','Eggs',[155,12.6,1.1,10.6,0],100,'2 large eggs'],
  ['fried-egg','Fried egg','sunny side up egg fried in oil','Eggs',[196,13.6,0.8,15.3,0],46,'1 large egg'],
  ['poached-egg','Poached egg','egg poached','Eggs',[143,12.5,0.7,9.5,0],50,'1 large egg'],
  ['plain-omelette','Omelette','plain egg omelette omelet','Eggs',[154,10.6,0.6,11.7,0],120,'2-egg omelette'],
@@ -149,13 +149,70 @@ const ROWS=[
  ['wine-red','Red wine','wine glass','Drinks',[85,0.1,2.6,0,0],175,'1 glass'],
  ['olive-oil','Olive oil','oil drizzle','Extras',[884,0,0,100,0],10,'1 tbsp'],
  ['mayonnaise','Mayonnaise','mayo','Extras',[680,1,0.6,75,0],15,'1 tbsp'],
- ['sugar-tsp','Sugar','cheeni sugar','Extras',[387,0,100,0,0],4,'1 tsp']
+ ['sugar-tsp','Sugar','cheeni sugar','Extras',[387,0,100,0,0],4,'1 tsp'],
+ // v3.29 single ingredients, so a home-made sandwich or bowl can be logged one item at a time.
+ ['egg-raw','Egg (whole)','egg anda raw whole egg ingredient','Ingredients',[143,12.6,0.7,9.5,0],50,'1 large egg'],
+ ['egg-white','Egg white','egg whites albumen','Ingredients',[52,10.9,0.7,0.2,0],33,'1 egg white'],
+ ['cheese-slice','Cheese slice','processed cheese slice burger cheese','Ingredients',[316,18,6,24,0],20,'1 slice'],
+ ['cheddar-slice','Cheddar slice','cheddar cheese slice sliced','Ingredients',[403,24.9,1.3,33.1,0],20,'1 slice'],
+ ['gouda-slice','Gouda slice','gouda cheese slice','Ingredients',[356,24.9,2.2,27.4,0],20,'1 slice'],
+ ['emmental-slice','Emmental slice','emmentaler swiss cheese slice','Ingredients',[380,28.4,0,29.7,0],20,'1 slice'],
+ ['parmesan','Parmesan (grated)','parmigiano grated cheese','Ingredients',[431,38,4.1,29,0],5,'1 tbsp'],
+ ['light-mayo','Light mayonnaise','light mayo reduced fat','Ingredients',[260,0.9,9,24,0],15,'1 tbsp'],
+ ['mustard','Mustard','senf yellow dijon mustard','Ingredients',[66,4.4,5.8,4,3.3],5,'1 tsp'],
+ ['ghee','Ghee','clarified butter desi ghee','Ingredients',[900,0,0,100,0],5,'1 tsp'],
+ ['sunflower-oil','Sunflower oil','vegetable oil cooking oil','Ingredients',[884,0,0,100,0],14,'1 tbsp'],
+ ['coconut-oil','Coconut oil','coconut oil cooking','Ingredients',[892,0,0,99,0],14,'1 tbsp'],
+ ['margarine','Margarine spread','spread margarine butter alternative','Ingredients',[530,0.2,0.7,59,0],10,'1 tsp'],
+ ['single-cream','Single cream','cream light cooking cream','Ingredients',[193,2.6,4,19,0],15,'1 tbsp'],
+ ['double-cream','Double cream','heavy cream whipping','Ingredients',[467,1.7,2.7,50,0],15,'1 tbsp'],
+ ['sour-cream','Sour cream','smetana schmand','Ingredients',[198,2.4,4.6,19,0],15,'1 tbsp'],
+ ['lettuce','Lettuce','lettuce leaf salad leaves','Ingredients',[15,1.4,2.9,0.2,1.3],10,'1 leaf'],
+ ['onion-raw','Onion','onion pyaz raw','Ingredients',[40,1.1,9.3,0.1,1.7],110,'1 medium'],
+ ['spring-onion','Spring onion','scallion green onion','Ingredients',[32,1.8,7.3,0.2,2.6],15,'1 stalk'],
+ ['gherkin','Gherkin','pickle pickled cucumber','Ingredients',[12,0.3,2.3,0.2,1],30,'1 gherkin'],
+ ['jalapenos','Jalapeños','jalapeno chilli slices','Ingredients',[27,0.9,6.5,0.4,2.8],15,'1 tbsp'],
+ ['chicken-slices','Chicken slices (deli)','sliced chicken breast cold cuts','Ingredients',[105,18,2,2.5,0],15,'1 slice'],
+ ['turkey-slices','Turkey slices (deli)','sliced turkey cold cuts','Ingredients',[104,17,4,2,0],15,'1 slice'],
+ ['salami','Salami','salami slice cold cuts','Ingredients',[336,22.6,1.2,26.2,0],8,'1 slice'],
+ ['multigrain-bread','Multigrain bread','seeded multigrain slice','Ingredients',[265,13.4,43.3,4.2,7.4],35,'1 slice'],
+ ['rye-bread','Rye bread','rye bread slice roggenbrot','Ingredients',[259,8.5,48.3,3.3,5.8],32,'1 slice'],
+ ['burger-bun','Burger bun','hamburger bun roll','Ingredients',[279,9.7,49.4,4.3,2.3],55,'1 bun'],
+ ['brioche-bun','Brioche bun','brioche roll','Ingredients',[340,9,50,11,2],60,'1 bun'],
+ ['pita-bread','Pitta bread','pita pitta flatbread','Ingredients',[275,9.1,55.7,1.2,2.2],60,'1 pitta'],
+ ['english-muffin','English muffin','muffin toasting','Ingredients',[227,8.9,44,1.8,3.5],57,'1 muffin'],
+ ['maple-syrup','Maple syrup','syrup pancake','Ingredients',[260,0,67,0.1,0],20,'1 tbsp'],
+ ['brown-sugar','Brown sugar','demerara sugar','Ingredients',[380,0.1,98,0,0],4,'1 tsp']
 ];
+
+// v3.29: the size of one piece, so a portion can be counted ("2 eggs",
+// "3 slices") as well as weighed. [grams per piece, singular, plural].
+const PIECES={
+ 'two-boiled-eggs':[50,'egg','eggs'],'fried-egg':[46,'egg','eggs'],'poached-egg':[50,'egg','eggs'],'egg-raw':[50,'egg','eggs'],'egg-white':[33,'egg white','egg whites'],
+ 'avocado':[150,'avocado','avocados'],'apple':[180,'apple','apples'],'pear':[178,'pear','pears'],'kiwi':[75,'kiwi','kiwis'],'dates':[24,'date','dates'],
+ 'white-bread':[30,'slice','slices'],'wholemeal-bread':[36,'slice','slices'],'sourdough':[50,'slice','slices'],'buttered-toast':[35,'slice','slices'],'multigrain-bread':[35,'slice','slices'],'rye-bread':[32,'slice','slices'],
+ 'bagel':[100,'bagel','bagels'],'croissant':[60,'croissant','croissants'],'tortilla-wrap':[60,'wrap','wraps'],'burger-bun':[55,'bun','buns'],'brioche-bun':[60,'bun','buns'],'pita-bread':[60,'pitta','pittas'],'english-muffin':[57,'muffin','muffins'],
+ 'peanut-butter':[16,'tbsp','tbsp'],'almond-butter':[16,'tbsp','tbsp'],'jam':[20,'tbsp','tbsp'],'honey':[21,'tbsp','tbsp'],'chocolate-spread':[18.5,'tbsp','tbsp'],'butter-pat':[10,'pat','pats'],'cream-cheese':[15,'tbsp','tbsp'],'hummus':[15,'tbsp','tbsp'],
+ 'pb-jam-sandwich':[124,'sandwich','sandwiches'],'cheese-sandwich':[130,'sandwich','sandwiches'],'egg-mayo-sandwich':[150,'sandwich','sandwiches'],'tuna-sandwich':[170,'sandwich','sandwiches'],'ham-cheese-sandwich':[160,'sandwich','sandwiches'],'cheese-toastie':[140,'toastie','toasties'],
+ 'cheddar':[30,'piece','pieces'],'mozzarella-cheese':[30,'slice','slices'],'feta-cheese':[30,'slice','slices'],'cheese-slice':[20,'slice','slices'],'cheddar-slice':[20,'slice','slices'],'gouda-slice':[20,'slice','slices'],'emmental-slice':[20,'slice','slices'],'parmesan':[5,'tbsp','tbsp'],
+ 'whey-scoop':[30,'scoop','scoops'],'chapati':[40,'chapati','chapatis'],'naan':[90,'naan','naans'],'rice-cakes':[9,'rice cake','rice cakes'],
+ 'chicken-breast':[150,'breast','breasts'],'chicken-thigh':[60,'thigh','thighs'],'ham':[15,'slice','slices'],'bacon':[8,'rasher','rashers'],'salmon-fillet':[150,'fillet','fillets'],'white-fish':[150,'fillet','fillets'],'tuna-can':[120,'can','cans'],
+ 'chicken-slices':[15,'slice','slices'],'turkey-slices':[15,'slice','slices'],'salami':[8,'slice','slices'],
+ 'carrot-raw':[60,'carrot','carrots'],'bell-pepper':[120,'pepper','peppers'],'potato-boiled':[200,'potato','potatoes'],'jacket-potato':[220,'potato','potatoes'],'sweet-potato':[150,'sweet potato','sweet potatoes'],
+ 'lettuce':[10,'leaf','leaves'],'onion-raw':[110,'onion','onions'],'spring-onion':[15,'stalk','stalks'],'gherkin':[30,'gherkin','gherkins'],'jalapenos':[15,'tbsp','tbsp'],
+ 'almonds':[1.2,'almond','almonds'],'dark-chocolate':[10,'square','squares'],'protein-bar':[60,'bar','bars'],'granola-bar':[40,'bar','bars'],'digestive':[15,'biscuit','biscuits'],
+ 'cola':[330,'can','cans'],'beer':[500,'pint','pints'],'wine-red':[175,'glass','glasses'],'milk-whole':[250,'glass','glasses'],'milk-semi':[250,'glass','glasses'],'milk-skimmed':[250,'glass','glasses'],'oat-milk-drink':[250,'glass','glasses'],
+ 'greek-yoghurt':[170,'pot','pots'],'greek-yoghurt-0':[170,'pot','pots'],
+ 'olive-oil':[10,'tbsp','tbsp'],'mayonnaise':[15,'tbsp','tbsp'],'light-mayo':[15,'tbsp','tbsp'],'mustard':[5,'tsp','tsp'],'ghee':[5,'tsp','tsp'],'sunflower-oil':[14,'tbsp','tbsp'],'coconut-oil':[14,'tbsp','tbsp'],'margarine':[10,'tsp','tsp'],
+ 'single-cream':[15,'tbsp','tbsp'],'double-cream':[15,'tbsp','tbsp'],'sour-cream':[15,'tbsp','tbsp'],'maple-syrup':[20,'tbsp','tbsp'],'brown-sugar':[4,'tsp','tsp'],'sugar-tsp':[4,'tsp','tsp']
+};
 
 const FIELDS=['calories','protein','carbs','fat','fibre'];
 if(new Set(ROWS.map(r=>r[0])).size!==ROWS.length)throw new Error('Duplicate basic food ID');
 export const BASIC_FOODS=Object.freeze(ROWS.map(([id,name,aliases,category,v,grams,portion])=>Object.freeze({
  id:'basic-'+id,name,aliases:`${aliases} basic`,category,
  per100:Object.freeze(Object.fromEntries(FIELDS.map((k,i)=>[k,v[i]]))),
- defaultGrams:grams,portion,source:'Common food reference values',type:'basic'
+ defaultGrams:grams,portion,source:'Common food reference values',type:'basic',
+ ...(PIECES[id]?{piece:Object.freeze({grams:PIECES[id][0],one:PIECES[id][1],many:PIECES[id][2]})}:{})
 })));
+for(const id of Object.keys(PIECES))if(!ROWS.some(r=>r[0]===id))throw new Error('Piece size for unknown food: '+id);

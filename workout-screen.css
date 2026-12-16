@@ -64,3 +64,16 @@
 .wk-next-label{margin:6px 2px 0;font-size:11px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
 .giant-exercise:not(.wk-now) .giant-exercise-number{font-size:12px}
 @media(prefers-reduced-motion:reduce){.wk-info summary,.wk-seg button{transition:none}}
+
+/* v3.29 between groups: rest is running, next group laid out in one place */
+.giant-break{padding:18px;border-radius:20px;border:1px solid color-mix(in srgb,var(--accent) 45%,var(--line));background:radial-gradient(120% 80% at 0% 0%,color-mix(in srgb,var(--accent) 22%,transparent),transparent 60%),var(--panel)}
+.giant-break-kicker{font-size:11px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--green,#2fa66f)}
+.giant-break h3{margin:6px 0 4px;font-family:var(--font-display,inherit);font-size:21px;letter-spacing:-.02em;line-height:1.2}
+.giant-break p{margin:0 0 12px;color:var(--muted);font-size:13px;line-height:1.5}
+.giant-break-list{list-style:none;margin:0 0 14px;padding:0;display:grid;gap:8px}
+.giant-break-list li{display:flex;gap:10px;align-items:center;padding:10px 12px;border-radius:14px;background:var(--panel2)}
+.giant-break-ref{width:34px;height:34px;flex:none;border-radius:10px;display:grid;place-items:center;background:var(--accent2);color:var(--accent);font-weight:800;font-size:12.5px}
+.giant-break-list b{display:block;font-size:14px}
+.giant-break-list small{display:block;color:var(--muted);font-size:12px;margin-top:1px}
+.giant-break .btn{min-height:50px}
+.giant-break,.wk-now{scroll-margin-top:calc(env(safe-area-inset-top,0px) + 76px)}

@@ -25,7 +25,7 @@ export function openNutrition({mode='home',meal,save,manual,notify,lookupProduct
  // Opened straight into one mode (from the quick-add menu): Back from that page closes the sheet.
  const entryPage=page;
  let selectedMeal=meals.includes(meal)?meal:mealForHour();
- let date=localDate(),query='',selected=null,grams=100,priorPage='search';
+ let date=localDate(),query='',selected=null,grams=100,priorPage='search',unit='g',qty=100;
  let imageFile=null,imageURL='',photoStep='choose',photoQuery='',photoSearchVisible=false,photoSeparateMode=false,photoFoods=[],suggestions=[],recognising=false;
  let barcode='',barcodeStatus='',looking=false,cameraStream=null,scanInterval=null,scannerControls=null,scannerToken=0,saving=false,notice='';
  let disposed=false,requestNumber=0,recognitionWorker=null,recognitionTimeout=null;
@@ -76,11 +76,17 @@ export function openNutrition({mode='home',meal,save,manual,notify,lookupProduct
  <button class="nf-choice" data-nf="go" data-mode="photo"><span class="nf-choice-icon">${ico('photo')}</span><span><b>Photo meal</b><small>Take a photo or choose from your gallery</small></span><span class="nf-chevron">›</span></button>
  <button class="nf-choice" data-nf="go" data-mode="barcode"><span class="nf-choice-icon">${ico('barcode')}</span><span><b>Scan barcode</b><small>Look up packaged foods</small></span><span class="nf-chevron">›</span></button></div><button class="nf-text-action nf-home-manual" data-nf="manual">Enter nutrition manually</button>`;}
  function search(){return `<p class="nf-subtle">${FOOD_ITEMS.length.toLocaleString('en-GB')} foods, from everyday basics like eggs and avocado to Indian home cooking. Find one, then confirm the portion.</p><label class="nf-field nf-search-field"><span class="nf-sr">Find a food</span><input id="nf-search" type="search" value="${esc(query)}" placeholder="Search egg, avocado, roti, dal…" autocomplete="off" spellcheck="false"></label><div id="nf-results" class="nf-food-results">${results(query)}</div><button class="nf-text-action" data-nf="manual">Can't find it? Enter manually</button>`;}
+ // v3.29: a portion can be weighed (g or mg) or counted (pieces, slices, servings).
+ function pieceOf(food){return food?.piece||{grams:Number(food?.defaultGrams)||100,one:'serving',many:'servings'};}
+ function toGrams(){const p=pieceOf(selected),n=Number(qty);if(!Number.isFinite(n))return NaN;return unit==='mg'?n/1000:unit==='pc'?n*p.grams:n;}
+ function unitLabel(){const p=pieceOf(selected);return unit==='mg'?'mg':unit==='pc'?(Number(qty)===1?p.one:p.many):'g / ml';}
+ function unitHint(){const p=pieceOf(selected);if(unit==='pc')return `1 ${esc(p.one)} ≈ ${fmt(p.grams)} g · ${fmt(toGrams())} g in total`;if(unit==='mg')return `${(toGrams()||0).toLocaleString('en-GB',{maximumFractionDigits:3})} g`;return '';}
+ function unitSwitch(){const p=pieceOf(selected);return `<div class="nf-units" role="radiogroup" aria-label="Portion unit">${[['g','Grams'],['mg','Milligrams'],['pc',p.many.charAt(0).toUpperCase()+p.many.slice(1)]].map(([k,l])=>`<button type="button" role="radio" aria-checked="${unit===k}" class="${unit===k?'on':''}" data-nf="unit" data-unit="${k}">${esc(l)}</button>`).join('')}</div>`;}
  function portion(){
   const packaged=selected?.source==='Open Food Facts';
   const edit=packaged?`<div class="nf-product-edit"><h4>Nutrition per 100 g / 100 ml</h4><p>Confirm the German package label or correct incomplete community data.</p><div class="nf-product-fields">${nutrients.map(k=>`<label class="nf-field"><span>${esc({calories:'Energy (kcal)',protein:'Protein (g)',carbs:'Carbohydrates (g)',fat:'Fat (g)',fibre:'Fibre (g)'}[k])}</span><input type="number" min="0" max="100000" step="0.1" inputmode="decimal" data-nf-per100="${k}" value="${selected.per100?.[k]==null?'':esc(selected.per100[k])}" placeholder="Not listed"></label>`).join('')}</div></div>`:'';
   return `<div class="nf-picked"><span class="nf-overline">${packaged?'PACKAGED FOOD · GERMAN LABEL':selected?.type==='basic'?'EVERYDAY FOOD · TYPICAL VALUES':'INDIAN HOME-FOOD ESTIMATE'}</span><h3>${esc(selected?.name)}</h3><p>${packaged?`Open Food Facts · ${esc(selected?.brand||'Community product')} ${selected?.cached?'· Cached':''}${selected?.stores?' · Shops listed: '+esc(selected.stores):''}. Always check the packet.`:selected?.type==='basic'?`${esc(selected.portion||'')}. Brands and recipes vary a little.`:'Ingredients and cooking oil change the values.'}</p></div>
-  ${mealDateFields()}<label class="nf-field nf-portion"><span>Portion eaten <em>(grams / ml)</em></span><div class="nf-quantity"><input id="nf-grams" type="number" inputmode="decimal" min="1" max="5000" step="1" value="${esc(grams)}" required><span>g / ml</span></div></label>${edit}<div id="nf-macros">${macros(selected,grams)}</div>${notice?`<p class="nf-status" role="status">${esc(notice)}</p>`:''}`;
+  ${mealDateFields()}<div class="nf-field nf-portion"><label for="nf-grams">Portion eaten</label>${unitSwitch()}<div class="nf-quantity"><input id="nf-grams" type="number" inputmode="decimal" min="${unit==='mg'?1:unit==='pc'?0.25:1}" max="${unit==='mg'?5000000:unit==='pc'?100:5000}" step="${unit==='pc'?0.25:1}" value="${esc(qty)}" required><span id="nf-unit-label">${esc(unitLabel())}</span></div><p class="nf-unit-hint" id="nf-unit-hint">${unitHint()}</p></div>${edit}<div id="nf-macros">${macros(selected,grams)}</div>${notice?`<p class="nf-status" role="status">${esc(notice)}</p>`:''}`;
  }
  function photoChoose(){return `<div class="nf-photo-lead"><span class="nf-photo-illustration" aria-hidden="true">${ico('photo')}</span><h3>Log a meal from a photo</h3><p>Choose a photo and Hugging Face will identify the whole dish automatically. Review the estimate before adding it to your diary.</p></div>
  <div class="nf-photo-pickers"><button type="button" class="nf-photo-pick" data-nf="gallery"><span>${ico('photo')}</span><b>Choose from gallery</b></button><button type="button" class="nf-photo-pick" data-nf="take"><span>${ico('camera')}</span><b>Take photo</b></button></div>
@@ -185,7 +191,7 @@ ${suggestions.length?`<div class="nf-suggestions"><span class="nf-section-label"
   });
  }
  function back(){stopAiScan();aiStatus='idle';aiMessage='';aiIssue='';if(recognising)stopRecognition();if(page==='home'||(page===entryPage&&!(page==='photo'&&photoStep==='review'))){close();return;}if(page==='portion'){page=priorPage;}else if(page==='photo'&&photoStep==='review'){photoStep='choose';}else page='home';stopCamera();render();}
- function selectFood(item,origin='search'){selected=item;grams=item.defaultGrams||100;priorPage=origin;page='portion';render();}
+ function selectFood(item,origin='search'){selected=item;grams=item.defaultGrams||100;if(item.piece){unit='pc';qty=Math.round(grams/item.piece.grams*4)/4||1;grams=qty*item.piece.grams;}else{unit='g';qty=grams;}priorPage=origin;page='portion';render();}
  function addPhotoFood(id){const food=findFood(id);if(!food)return;if(photoFoods.length>=14){notice='Maximum 14 foods per meal.';render();return;}photoFoods.push({id,grams:food.defaultGrams||100});photoSearchVisible=false;photoQuery='';suggestions=suggestions.filter(f=>f.id!==id);render();}
  function setImage(file){if(recognising)stopRecognition();stopAiScan();aiMeal=null;aiModel='';aiIssue='';aiStatus='idle';aiMessage='';photoSeparateMode=false;if(!file)return;if(!file.type.startsWith('image/')){notice='Please choose a photograph.';render();return;}if(file.size>18*1024*1024){notice='Please choose a photo smaller than 18 MB.';render();return;}
   if(imageURL)URL.revokeObjectURL(imageURL);imageFile=file;imageURL=URL.createObjectURL(file);photoStep='review';photoFoods=[];suggestions=[];notice='';render();
@@ -418,12 +424,13 @@ ${suggestions.length?`<div class="nf-suggestions"><span class="nf-section-label"
    if(!rows.length)return;
    await saveEntries(rows.map(r=>shortcuts.copy(r,{date,meal:selectedMeal})));return;
   }
+  if(a==='unit'&&page==='portion'){const next=target.dataset.unit;if(!['g','mg','pc'].includes(next)||next===unit)return;const g=Number.isFinite(toGrams())?toGrams():grams;unit=next;const p=pieceOf(selected);qty=unit==='mg'?Math.round(g*1000):unit==='pc'?Math.max(0.25,Math.round(g/p.grams*4)/4):Math.round(g*10)/10;grams=toGrams();render();host.querySelector('#nf-grams')?.focus();return;}
   if(a==='pick'){const food=findFood(target.dataset.id);if(!food)return;if(page==='photo'){addPhotoFood(food.id);return;}selectFood(food,'search');return;}
   if(a==='save-portion'){
     validate();
-    if(!Number.isFinite(Number(grams))||Number(grams)<1||Number(grams)>5000){notice='Enter a portion between 1 and 5,000 g.';render();return;}
+    grams=toGrams();if(!Number.isFinite(grams)||grams<0.001||grams>5000){notice=unit==='pc'?'Enter how many you had, up to 5 kg in total.':'Enter a portion between 1 mg and 5,000 g.';render();return;}
     const missing=selected.source==='Open Food Facts'?nutrients.filter(k=>selected.per100?.[k]==null):[];
-    await saveEntries([{...amount(selected,grams),date,meal:selectedMeal,name:selected.name,grams:Number(grams),source:selected.source||'Recomp sample recipe estimate',foodId:selected.id,missingNutrition:missing}]);return;
+    await saveEntries([{...amount(selected,grams),date,meal:selectedMeal,name:selected.name,grams:Math.round(grams*1000)/1000,...(unit==='pc'?{pieces:Number(qty),pieceLabel:Number(qty)===1?pieceOf(selected).one:pieceOf(selected).many}:{}),source:selected.source||'Recomp sample recipe estimate',foodId:selected.id,missingNutrition:missing}]);return;
    }
   if(a==='toggle-photo-alternative'&&page==='photo'){photoSeparateMode=!photoSeparateMode;render();return;}
   if(a==='change-photo'){stopAiScan();aiMeal=null;aiModel='';aiStatus='idle';aiIssue='';aiMessage='';photoSeparateMode=false;photoStep='choose';render();return;}if(a==='toggle-photo-search'){photoSearchVisible=!photoSearchVisible;render();if(photoSearchVisible)host.querySelector('#nf-photo-search')?.focus();return;}
@@ -479,7 +486,7 @@ ${suggestions.length?`<div class="nf-suggestions"><span class="nf-section-label"
    if(el.id==='nf-ai-token'){aiAccessToken=el.value;return;}
    if(el.id==='nf-search'){query=el.value;const container=host.querySelector('#nf-results');if(container)container.innerHTML=results(query);}
   if(el.id==='nf-photo-search'){photoQuery=el.value;const container=host.querySelector('#nf-photo-results');if(container)container.innerHTML=results(photoQuery,7);}
-  if(el.id==='nf-grams'){grams=Number(el.value);const c=host.querySelector('#nf-macros');if(c)c.innerHTML=macros(selected,grams);}
+  if(el.id==='nf-grams'){qty=el.value;grams=toGrams();const c=host.querySelector('#nf-macros');if(c)c.innerHTML=macros(selected,Number.isFinite(grams)?grams:0);const l=host.querySelector('#nf-unit-label');if(l)l.textContent=unitLabel();const h=host.querySelector('#nf-unit-hint');if(h)h.innerHTML=unitHint();}
    if(el.hasAttribute('data-nf-per100')&&selected?.source==='Open Food Facts'){
     const key=el.dataset.nfPer100,value=el.value.trim(),number=Number(value);
     if(nutrients.includes(key))selected.per100[key]=value!==''&&Number.isFinite(number)&&number>=0&&number<=100000?number:null;

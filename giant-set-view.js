@@ -14,6 +14,25 @@ function holdControls(session,e,i,round,set){
  }
  return `<button type="button" class="btn primary block giant-hold-start" data-action="hold-start" data-ex="${i}" data-set="${round}">▶ Start ${seconds>=60&&seconds%60===0?seconds/60+' min':seconds+' s'} timer</button>`;
 }
+// v3.29: between groups. Rest has already started; list everything in the
+// next group so the person can set up the kit in one go.
+function groupBreakHtml(session,selected){
+ const b=session.groupBreak;
+ if(!b||b.to!==selected.id)return '';
+ if(selected.items.some(({exercise})=>exercise.sets.some(x=>x.done)))return '';
+ const kind=selected.kind==='single'?'Single exercise':selected.rounds===1?'One round':`${selected.rounds} rounds`;
+ const rows=selected.items.map(({exercise:e},k)=>{
+  const kg=Number(e.sets?.[0]?.kg)>0?` · ${safe(e.sets[0].kg)} kg`:'';
+  return `<li><span class="giant-break-ref">${safe(e.ref||selected.id+(k+1))}</span><span><b>${safe(e.name)}</b><small>${safe(e.targetLabel||'')}${kg}</small></span></li>`;
+ }).join('');
+ return `<section class="giant-break" role="status" aria-live="polite">
+  <span class="giant-break-kicker">Group ${safe(b.from)} done · Resting</span>
+  <h3>Great work. Get ready for Group ${safe(selected.id)}</h3>
+  <p>${selected.items.length} exercise${selected.items.length===1?'':'s'} · ${kind}. Set up what you need while the rest timer runs.</p>
+  <ol class="giant-break-list">${rows}</ol>
+  <button type="button" class="btn primary block" data-action="giant-start-group">I'm ready, start Group ${safe(selected.id)}</button>
+ </section>`;
+}
 export function renderGiantSetView(session,{picture=()=>'',hint=()=>'',workoutNotes=''}={}){
  const groups=getGiantGroups(session);
  if(!groups.length)return '';
@@ -75,6 +94,7 @@ export function renderGiantSetView(session,{picture=()=>'',hint=()=>'',workoutNo
   <div class="giant-tracker-top wk-track">
    <span><b>Group ${safe(selected.id)}</b> · ${type}</span><span>${phase} ${round+1} of ${selected.rounds} · ${roundDone}/${required.length} done</span>
   </div>
+  ${groupBreakHtml(session,selected)}
   <div class="giant-group-tabs" role="group" aria-label="Choose exercise group">${groups.map(g=>`<button type="button" data-action="giant-group" data-group="${safe(g.id)}" aria-pressed="${g.id===selected.id}" class="${g.id===selected.id?'selected':''}">Group ${safe(g.id)}${Array.from({length:g.rounds},(_,r)=>isRoundDone(g,r)).every(Boolean)?' ✓':''}</button>`).join('')}</div>
   <div class="giant-round-tabs" role="group" aria-label="Choose ${phase.toLowerCase()}">${Array.from({length:selected.rounds},(_,r)=>`<button type="button" data-action="giant-round" data-round="${r}" aria-pressed="${r===round}" class="${r===round?'selected':''} ${isRoundDone(selected,r)?'done':''}">${phase} ${r+1}${isRoundDone(selected,r)?' ✓':''}</button>`).join('')}</div>
   ${completeRounds===selected.rounds?`<div class="giant-round-done is-final" role="status"><b>✓ Group ${safe(selected.id)} complete</b><span>All ${selected.rounds} ${phase.toLowerCase()}${selected.rounds!==1?'s':''} done. Move on to the next group.</span></div>`:round>0&&isRoundDone(selected,round-1)&&roundDone===0?`<div class="giant-round-done" role="status"><b>✓ ${phase} ${round} of ${selected.rounds} complete</b><span>${selected.kind==='single'?'Rest, then do set '+(round+1)+'.':'Repeat the circuit from '+safe(available[0]?.exercise.ref||selected.id+'1')+' for '+phase.toLowerCase()+' '+(round+1)+'.'}</span></div>`:''}

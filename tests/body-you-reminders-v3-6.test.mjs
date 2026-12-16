@@ -40,13 +40,13 @@ test('measurement panel draws the graph, the change and one chip per part',()=>{
 
 test('wizard shows one step at a time with a tape line, tabs and the last value',()=>{
  const html=measureWizard({i:1,values:{chest:'100'},unit:'cm',date:'2026-11-04',last:measurements[2]});
- assert.match(html,/STEP 2 OF 12/);
+ assert.match(html,/STEP 2 OF 13/);
  assert.match(html,/<ellipse class="tape"/);
  assert.match(html,/Belly button in cm/);
  assert.match(html,/Last time: 88\.9 cm/);
  assert.match(html,/✓ Chest/,'filled steps are ticked');
- assert.match(html,/data-action="mw-go" data-step="11"/);
- assert.match(measureWizard({i:11,values:{},unit:'in',date:'2026-11-04'}),/data-action="mw-save" data-dir="1">Save measurements/);
+ assert.match(html,/data-action="mw-go" data-step="12"/);
+ assert.match(measureWizard({i:12,values:{},unit:"in",date:"2026-11-04"}),/data-action="mw-save" data-dir="1">Save measurements/);
 });
 
 test('wizard entry converts to inches, ignores blanks and silly numbers',()=>{
@@ -105,4 +105,11 @@ test('app wiring: Body tabs, You layout, reminders prompt and caching',()=>{
  const sw=read('sw.js');
  for(const f of ['you-insights.js','body-progress.js','body-progress.css'])assert.ok(sw.includes("'./"+f+"'"),f);
  assert.match(read('index.html'),/body-progress\.css\?v=3\.6/);
+});
+
+test('v3.29: height is the last measurement step and stores like the others',()=>{
+ const html=measureWizard({i:12,values:{},unit:'cm',date:'2026-12-16',last:{height:70}});
+ assert.match(html,/<h2 id="mw-title">Height<\/h2>/);
+ assert.match(html,/Last time: 177\.8 cm/);
+ assert.equal(measurementFromWizard({height:'180'},'cm',{id:'h',date:'2026-12-16'}).height,70.87);
 });

@@ -16,7 +16,9 @@ export const MEASURES=Object.freeze([
  {key:'leftThigh',short:'L thigh',label:'Left thigh',tip:'Around the widest part of your upper thigh, weight on both feet.',tape:[72,170,12,4]},
  {key:'rightCalf',short:'R calf',label:'Right calf',tip:'Around the widest part of your calf.',tape:[49,232,9,3]},
  {key:'leftCalf',short:'L calf',label:'Left calf',tip:'Around the widest part of your calf.',tape:[71,232,9,3]},
- {key:'wrist',short:'Wrist',label:'Wrist',tip:'Just above the wrist bone, on your writing hand.',tape:[21,138,6,2.4]}
+ {key:'wrist',short:'Wrist',label:'Wrist',tip:'Just above the wrist bone, on your writing hand.',tape:[21,138,6,2.4]},
+ // v3.29: height, so the measurements hold the full picture. It rarely changes, so it comes last.
+ {key:'height',short:'Height',label:'Height',tip:'Barefoot, back and heels against a wall, looking straight ahead. Mark the top of your head and measure from the floor.',tape:[60,146,1.5,134]}
 ]);
 export const MEASURE_KEYS=Object.freeze(MEASURES.map(m=>m.key));
 export const TREND_PARTS=Object.freeze([{key:'weight',short:'Weight',label:'Body weight'},...MEASURES]);
@@ -61,12 +63,13 @@ export function trendChart(points,{unit='',width=326,height=150}={}){
 
 function partIcon(part){
  if(part.key==='weight')return '<svg viewBox="0 0 26 26" aria-hidden="true" class="part-svg"><rect x="3.5" y="5" width="19" height="17" rx="4"/><path d="M9 11a4 4 0 0 1 8 0"/><path d="M13 11l1.6-2"/></svg>';
+ if(part.key==='height')return '<svg viewBox="0 0 26 26" aria-hidden="true" class="part-svg"><circle cx="10" cy="3.4" r="2.3"/><path d="M5.6 7.2h8.8l1.2 7.6M5.6 7.2l-1.2 7.6M7 7.2v8.4l-1 9.4M13 7.2v8.4l1 9.4"/><path class="part-tape" d="M21 2v22M19 4l2-2 2 2M19 22l2 2 2-2"/></svg>';
  const [cx,cy,rx]=part.tape,s=26/120,yy=(cy*26/300).toFixed(1),x1=((cx-rx)*s).toFixed(1),x2=((cx+rx)*s).toFixed(1);
  return `<svg viewBox="0 0 26 26" aria-hidden="true" class="part-svg"><circle cx="13" cy="3.4" r="2.3"/><path d="M8.6 7.2h8.8l1.4 7.6M8.6 7.2l-1.4 7.6M10 7.2v8.4l-1 9.4M16 7.2v8.4l1 9.4M10 15.6h6"/><line class="part-tape" x1="${x1}" x2="${x2}" y1="${yy}" y2="${yy}"/></svg>`;
 }
 
 export function measurementsPanel({part='belly',weights=[],measurements=[],unit='in'}){
- const p=TREND_PARTS.find(x=>x.key===part)||TREND_PARTS[2];
+ const p=TREND_PARTS.find(x=>x.key===part)||TREND_PARTS.find(x=>x.key==='belly');
  const u=p.key==='weight'?'kg':unit;
  const series=seriesFor(p.key,{weights,measurements},unit);
  const last=series.at(-1),firstV=series[0];
