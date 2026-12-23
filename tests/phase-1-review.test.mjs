@@ -8,7 +8,7 @@ const app=read('app.js'),welcome=read('first-run.js'),mode=read('fitness-mode.js
 test('Body shows a friendly empty state for any part with no entries yet',async()=>{
  const {measurementsPanel}=await import('../body-progress.js');
  const empty=measurementsPanel({part:'belly',weights:[],measurements:[]});
- assert.match(empty,/No belly button measurements yet/);
+ assert.match(empty,/No waist measurements yet/);
  assert.match(empty,/data-action="add-measurement">Add measurements/);
  assert.match(measurementsPanel({part:'weight'}),/data-action="add-weight">Log weight/);
 });

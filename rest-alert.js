@@ -29,11 +29,17 @@ export function restAlertPlan(session,now=Date.now()){
  return {id:REST_ALERT_ID,at:new Date(at),title:"Rest's over",body};
 }
 
-let channelReady=false;
-async function ensureChannel(ln){
- if(channelReady||typeof ln.createChannel!=='function')return;
- try{await ln.createChannel({id:REST_CHANNEL,name:'Rest timer',description:'Buzzes when your rest between sets ends',importance:5,visibility:1,vibration:true});}catch{}
- channelReady=true;
+// v3.30: one channel per rest sound, because Android fixes a channel's sound
+// once it exists. The WAVs live in res/raw (rendered from rest-sounds.js).
+const SOUNDS=['levelup','bell','beeps','marimba','chime'];
+export const restChannelFor=(sound,silent=false)=>silent?REST_CHANNEL+'-silent':SOUNDS.includes(sound)?`${REST_CHANNEL}-${sound}`:`${REST_CHANNEL}-levelup`;
+const ready=new Set();
+async function ensureChannel(ln,sound='levelup',silent=false){
+ const id=restChannelFor(sound,silent);
+ if(ready.has(id)||typeof ln.createChannel!=='function')return id;
+ const pick=SOUNDS.includes(sound)?sound:'levelup';
+ try{await ln.createChannel({id,name:silent?'Rest timer (vibrate only)':'Rest timer',description:'Plays when your rest between sets ends',importance:5,visibility:1,vibration:true,...(silent?{}:{sound:`rest_${pick}.wav`})});}catch{}
+ ready.add(id);return id;
 }
 
 // Ask once, the first time a rest starts in the APK, so the prompt never appears mid-lock.
@@ -52,7 +58,7 @@ export async function cancelRestAlert(){
  try{await ln.cancel({notifications:[{id:REST_ALERT_ID}]});}catch{}
 }
 
-export async function scheduleRestAlert(session){
+export async function scheduleRestAlert(session,{sound='levelup',silent=false}={}){
  const ln=plugin();if(!ln)return false;
  const plan=restAlertPlan(session);
  await cancelRestAlert();
@@ -60,8 +66,8 @@ export async function scheduleRestAlert(session){
  try{
   const perm=await ln.checkPermissions();
   if(perm.display!=='granted')return false;
-  await ensureChannel(ln);
-  await ln.schedule({notifications:[{id:plan.id,title:plan.title,body:plan.body,channelId:REST_CHANNEL,
+  const channelId=await ensureChannel(ln,sound,silent);
+  await ln.schedule({notifications:[{id:plan.id,title:plan.title,body:plan.body,channelId,...(silent?{}:{sound:`rest_${SOUNDS.includes(sound)?sound:'levelup'}.wav`}),
    schedule:{at:plan.at,allowWhileIdle:true},extra:{recompReminder:'workout'}}]});
   return true;
  }catch{return false;}

@@ -98,7 +98,7 @@ export function monthRecap(history=[],key){
 
 const fmt=n=>Math.round(n).toLocaleString('en-GB');
 export function recapHeadline(r){
- if(!r.sessions)return 'No workouts logged this month yet.';
+ if(!r.sessions)return 'Nothing logged yet this month. One session gets the ball rolling.';
  const diff=r.sessions-r.prevSessions;
  if(r.prevSessions&&diff>0)return `${diff} more session${diff===1?'':'s'} than last month.`;
  if(r.records.length)return `${r.records.length} new personal best${r.records.length===1?'':'s'}.`;
@@ -110,7 +110,8 @@ export function renderMonthRecap(r,{canGoForward=false}={}){
  return `<section class="you-card recap-card" aria-label="${esc(r.label)} recap">
  <div class="recap-nav"><button type="button" class="recap-arrow" data-action="recap-month" data-delta="-1" aria-label="Previous month">‹</button><div><span class="eyebrow">Your month</span><h3>${esc(r.label)}</h3></div><button type="button" class="recap-arrow" data-action="recap-month" data-delta="1" aria-label="Next month" ${canGoForward?'':'disabled'}>›</button></div>
  <p class="recap-headline">${esc(recapHeadline(r))}</p>
- <div class="recap-tiles">${tiles.map(([v,l])=>`<div><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join('')}</div>
+ ${r.sessions?'':`<button type="button" class="btn primary block recap-start" data-action="tab" data-tab="workouts">Pick a workout</button>`}
+ ${!r.sessions?'':`<div class="recap-tiles">${tiles.map(([v,l])=>`<div><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join('')}</div>`}
  ${r.topExercise?`<p class="recap-line"><span>Most trained</span><b>${esc(r.topExercise.name)}</b><small>${r.topExercise.sets} sets</small></p>`:''}
  ${r.favouriteDay?`<p class="recap-line"><span>Favourite day</span><b>${esc(r.favouriteDay)}</b></p>`:''}
  ${r.records.length?`<div class="recap-records"><span>New bests</span>${r.records.slice(0,4).map(p=>`<p><b>${esc(p.exercise)}</b><small>${esc(String(p.kg))} kg</small></p>`).join('')}</div>`:''}

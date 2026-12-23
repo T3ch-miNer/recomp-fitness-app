@@ -31,7 +31,11 @@ export function workoutNotificationSpec(session,now=Date.now()){
   title:resting?`Next: ${e.name}`:e.name,
   text:resting?`Up next: ${step.progress}${line?` · ${line}`:''} · ${done} of ${sets.length} sets done`:`${step.progress}${line?` · ${line}`:''} · ${done} of ${sets.length} sets done`,
   nextText:`Rest over. ${current}`,
-  restEndsAt:resting?Math.round(num(r.endsAt)):0
+  restEndsAt:resting?Math.round(num(r.endsAt)):0,
+  // v3.30: Set done on the notification and the live widget when not resting.
+  canCompleteSet:!resting,
+  exercise:e.name,
+  doneSets:done,totalSets:sets.length
  };
 }
 
@@ -73,7 +77,7 @@ export const PERMISSION_STEPS=Object.freeze([
   settings:['Tap Open settings below.','Turn on Allow setting alarms and reminders.','Come back to Recomp. This screen ticks itself off.'],
   done:s=>s.exactAlarms,action:'Open settings'},
  {id:'health',title:'Health Connect',icon:'heart',
-  why:'Reads your daily steps and active calories from Health Connect, which also carries Samsung Health and Google Fit data. They fill your activity ring without typing.',
+  why:'Reads your daily steps and active calories from Health Connect, which also carries Samsung Health and Google Fit data. You can also let it read your weight, heart rate and workouts from other apps. Nothing is written back.',
   never:'Read-only. Recomp never writes to Health Connect or shares your health data.',
   done:s=>s.health?.connected,action:'Connect Health Connect',available:s=>s.health?.available||s.health?.needsUpdate},
  {id:'usageAccess',title:'Screen time',icon:'phone',

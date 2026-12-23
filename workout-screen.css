@@ -78,3 +78,25 @@
 .giant-break .btn{min-height:50px}
 .giant-break,.wk-now{scroll-margin-top:calc(env(safe-area-inset-top,0px) + 76px)}
 .giant-break-detailed{margin:0 0 14px}.workout-card{scroll-margin-top:calc(env(safe-area-inset-top,0px) + 76px)}
+
+/* v3.30 bodyweight moves: no Weight box until asked for */
+.giant-bw{display:grid;gap:6px;min-width:0}
+.giant-bw>span{font-size:11px;letter-spacing:.03em;color:var(--muted);font-weight:650}
+.giant-bw-btn{height:47px;border-radius:13px;border:1px dashed var(--line);background:transparent;color:var(--muted);font:inherit;font-size:14px;font-weight:650}
+.giant-bw-btn u{color:var(--accent);text-decoration:none}
+.set-bw{min-height:44px;border-radius:12px;border:1px dashed var(--line);background:transparent;color:var(--muted);font:inherit;font-weight:700;font-size:13px;letter-spacing:.04em}
+
+/* v3.30 set done stamp (Rounds view) */
+.set-done-flash{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 150px);z-index:80;display:flex;align-items:center;gap:10px;padding:10px 18px 10px 10px;border-radius:999px;background:var(--surface,#14141c);border:1px solid var(--accent);box-shadow:0 10px 30px rgba(0,0,0,.35);transform:translateX(-50%);pointer-events:none;animation:setFlash 1.1s ease forwards}
+.set-done-flash b{font-size:15px}
+.set-done-mark{width:32px;height:32px;border-radius:50%;background:var(--accent);display:grid;place-items:center;animation:setPop .45s cubic-bezier(.2,1.6,.4,1) both}
+.set-done-mark svg{width:20px;height:20px;fill:none;stroke:#fff;stroke-width:3;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:24;stroke-dashoffset:24;animation:setDraw .35s .12s ease forwards}
+@keyframes setFlash{0%{opacity:0;transform:translate(-50%,14px) scale(.92)}15%{opacity:1;transform:translate(-50%,0) scale(1)}80%{opacity:1}100%{opacity:0;transform:translate(-50%,-6px)}}
+@keyframes setPop{from{transform:scale(.3)}to{transform:scale(1)}}
+@keyframes setDraw{to{stroke-dashoffset:0}}
+@media (prefers-reduced-motion:reduce){.set-done-flash,.set-done-mark,.set-done-mark svg{animation-duration:.01s}.set-done-flash{animation:none;opacity:1}.set-done-mark svg{stroke-dashoffset:0}}
+
+/* v3.30 finish summary: compared with last time */
+.banked-compare{margin:12px 0 4px;text-align:center;font-size:15px;color:var(--text);line-height:1.5}
+.banked-compare span{display:block;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:700;margin-bottom:2px}
+.banked-compare b.up{color:var(--green,#34d399)}

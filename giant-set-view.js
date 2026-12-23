@@ -1,3 +1,4 @@
+import {hidesWeight} from './bodyweight.js';
 import {getGiantGroups,isRoundDone,pickGiantCursor,ungroupedExerciseIndices,availableItemsForStage,requiredItemsForStage,isItemSatisfied} from './giant-sets.js';
 const safe=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const clock=ms=>{const t=Math.max(0,Math.ceil(ms/1000));return Math.floor(t/60)+':'+String(t%60).padStart(2,'0');};
@@ -72,7 +73,7 @@ export function renderGiantSetView(session,{picture=()=>'',hint=()=>'',workoutNo
     ${hint(e,i)?`<div class="wk-now-hint">${hint(e,i)}</div>`:''}
     <div class="giant-active-fields">
      <div class="giant-input-pair">
-      <label><span>Weight (kg)</span><input class="input set-input" data-setfield="kg" data-ex="${i}" data-set="${round}" aria-label="Weight for ${safe(e.name)} round ${round+1}" type="number" inputmode="decimal" min="0" step="0.5" value="${Number(set.kg)>0?value:''}" placeholder="—"/></label>
+      ${hidesWeight(e)?`<div class="giant-bw"><span>Weight</span><button type="button" class="giant-bw-btn" data-action="show-weight" data-ex="${i}">Bodyweight · <u>Add kg</u></button></div>`:`<label><span>Weight (kg)</span><input class="input set-input" data-setfield="kg" data-ex="${i}" data-set="${round}" aria-label="Weight for ${safe(e.name)} round ${round+1}" type="number" inputmode="decimal" min="0" step="0.5" value="${Number(set.kg)>0?value:''}" placeholder="—"/></label>`}
       <label><span>${unit==='sec'?'Seconds':unit==='min'?'Minutes':'Reps'}</span><input class="input set-input" data-setfield="reps" data-ex="${i}" data-set="${round}" aria-label="${unit} for ${safe(e.name)} round ${round+1}" type="number" inputmode="numeric" min="0" step="1" value="${reps}"/></label>
      </div>
      ${holdControls(session,e,i,round,set)}

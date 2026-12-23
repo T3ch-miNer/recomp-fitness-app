@@ -641,3 +641,16 @@ html.has-rest-float .main{padding-bottom:calc(112px + env(safe-area-inset-bottom
 .move-phone-card h3{margin:0 0 8px;font-size:17px}
 .move-phone-card ol{margin:0 0 14px;padding-left:20px;display:grid;gap:6px;color:var(--muted);font-size:14px;line-height:1.45}
 .move-phone-card b{color:var(--text)}
+
+/* v3.30 toasts sit above the floating Add button, with room for Undo */
+#toast{bottom:calc(196px + env(safe-area-inset-bottom))!important;align-items:center;gap:14px}
+#toast.show.has-undo{display:flex!important}
+#toast .toast-undo{border:0;background:transparent;color:var(--accent);font:inherit;font-weight:750;min-height:40px;padding:0 4px;text-transform:uppercase;letter-spacing:.04em;font-size:12px}
+/* v3.30: every small text or icon button gets at least a 44 px tap area */
+.btn.ghost,.nf-text-action,.recap-arrow,.you-link,.text-btn,.link-button{min-height:44px}
+.btn.ghost.icon-only,.recap-arrow{min-width:44px}
+.nf-text-action{display:inline-flex;align-items:center}
+/* v3.30 heart rate from Health Connect */
+.hr-line{margin:10px 4px 0;color:var(--muted);font-size:14px;display:flex;flex-wrap:wrap;gap:4px;align-items:baseline}
+.hr-line b{color:var(--text)}
+.hr-line .hr-dot{color:#ff6b81}

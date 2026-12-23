@@ -104,6 +104,10 @@ if 'xmlns:tools' not in xml:
 permissions='''
     <uses-permission android:name="android.permission.health.READ_STEPS" />
     <uses-permission android:name="android.permission.health.READ_ACTIVE_CALORIES_BURNED" />
+    <uses-permission android:name="android.permission.health.READ_WEIGHT" />
+    <uses-permission android:name="android.permission.health.READ_HEART_RATE" />
+    <uses-permission android:name="android.permission.health.READ_RESTING_HEART_RATE" />
+    <uses-permission android:name="android.permission.health.READ_EXERCISE" />
     <!-- Android Special App Access; must be enabled in system settings by user. -->
     <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" tools:ignore="ProtectedPermissions" />
     <!-- Reminders: lets a workout alarm fire on time once the user allows it in settings. -->
@@ -145,6 +149,31 @@ activities='''
             </intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/recomp_widget_today_info" />
         </receiver>
+        <!-- v3.30 more home-screen widgets. -->
+        <receiver android:name="com.recomp.health.RecompCaloriesWidget" android:exported="false" android:label="Recomp calories">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/recomp_widget_calories_info" />
+        </receiver>
+        <receiver android:name="com.recomp.health.RecompNextWidget" android:exported="false" android:label="Recomp next workout">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/recomp_widget_next_info" />
+        </receiver>
+        <receiver android:name="com.recomp.health.RecompQuickWidget" android:exported="false" android:label="Recomp quick log">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/recomp_widget_quick_info" />
+        </receiver>
+        <receiver android:name="com.recomp.health.RecompLiveWidget" android:exported="false" android:label="Recomp workout">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/recomp_widget_live_info" />
+        </receiver>
 '''
 if '</application>' not in xml:
     raise SystemExit('Application closing tag missing')
@@ -157,7 +186,7 @@ xml=xml.replace('</application>',activities+'    </application>',1)
 manifest.write_text(xml)
 
 # v3.19 home-screen widget layout and resources.
-for sub_dir in ('layout','xml','drawable'):
+for sub_dir in ('layout','xml','drawable','raw'):
     src_dir=root/'android-widget'/'res'/sub_dir
     dst_dir=base/'res'/sub_dir
     dst_dir.mkdir(parents=True,exist_ok=True)

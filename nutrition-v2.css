@@ -162,3 +162,10 @@ body.nf-open{overflow:hidden}
 .nf-units button{flex:1;min-height:40px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--muted);font:inherit;font-weight:700;font-size:14px;padding:0 12px}
 .nf-units button.on{background:var(--accent2);border-color:var(--accent);color:var(--text)}
 .nf-unit-hint{margin:8px 2px 0;color:var(--muted);font-size:13px;min-height:1em}
+
+/* v3.30 food rows: swipe left to delete */
+.swipe-row{position:relative;overflow:hidden;border-radius:16px}
+.swipe-row .swipe-delete{position:absolute;inset:0 0 0 auto;width:104px;border:0;background:#e5484d;color:#fff;font:inherit;font-weight:700;font-size:14px;display:flex;align-items:center;justify-content:center;gap:6px}
+.swipe-row .swipe-front{position:relative;background:var(--panel,var(--surface,#12121a));transition:transform .22s ease;touch-action:pan-y}
+.food-row-more{width:44px;height:44px;border:0;background:transparent;color:var(--muted);opacity:.45;display:grid;place-items:center;margin-left:auto}
+.food-row-more:hover,.food-row-more:focus-visible{opacity:1}

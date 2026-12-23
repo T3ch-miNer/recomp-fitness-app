@@ -13,6 +13,12 @@ import androidx.health.connect.client.PermissionController
 import androidx.health.connect.client.permission.HealthPermission
 import androidx.health.connect.client.records.ActiveCaloriesBurnedRecord
 import androidx.health.connect.client.records.StepsRecord
+import androidx.health.connect.client.records.WeightRecord
+import androidx.health.connect.client.records.HeartRateRecord
+import androidx.health.connect.client.records.RestingHeartRateRecord
+import androidx.health.connect.client.records.ExerciseSessionRecord
+import androidx.health.connect.client.request.ReadRecordsRequest
+import java.time.Instant
 import androidx.health.connect.client.records.metadata.DataOrigin
 import androidx.health.connect.client.request.AggregateRequest
 import androidx.health.connect.client.time.TimeRangeFilter
@@ -37,6 +43,15 @@ class RecompHealthPlugin : Plugin() {
         HealthPermission.getReadPermission(StepsRecord::class),
         HealthPermission.getReadPermission(ActiveCaloriesBurnedRecord::class)
     )
+    // v3.30: optional extras. Asked for alongside steps, but Recomp works
+    // without them, so "connected" still only needs the two above.
+    private val optionalPermissions = setOf(
+        HealthPermission.getReadPermission(WeightRecord::class),
+        HealthPermission.getReadPermission(HeartRateRecord::class),
+        HealthPermission.getReadPermission(RestingHeartRateRecord::class),
+        HealthPermission.getReadPermission(ExerciseSessionRecord::class)
+    )
+    private val askPermissions = requiredPermissions + optionalPermissions
 
     // v3.23 Connected apps: status, connect without reading, manage, disconnect.
     @PluginMethod
@@ -51,6 +66,10 @@ class RecompHealthPlugin : Plugin() {
                 val list = JSArray()
                 if (granted.contains(HealthPermission.getReadPermission(StepsRecord::class))) list.put("steps")
                 if (granted.contains(HealthPermission.getReadPermission(ActiveCaloriesBurnedRecord::class))) list.put("activeCalories")
+                if (granted.contains(HealthPermission.getReadPermission(WeightRecord::class))) list.put("weight")
+                if (granted.contains(HealthPermission.getReadPermission(HeartRateRecord::class))) list.put("heartRate")
+                if (granted.contains(HealthPermission.getReadPermission(RestingHeartRateRecord::class))) list.put("restingHeartRate")
+                if (granted.contains(HealthPermission.getReadPermission(ExerciseSessionRecord::class))) list.put("workouts")
                 call.resolve(result.put("granted", list).put("connected", granted.containsAll(requiredPermissions)))
             } catch (e: Exception) { call.resolve(result.put("granted", JSArray()).put("connected", false)) }
         }
@@ -71,9 +90,9 @@ class RecompHealthPlugin : Plugin() {
         io.launch {
             try {
                 val granted = HealthConnectClient.getOrCreate(context).permissionController.getGrantedPermissions()
-                if (granted.containsAll(requiredPermissions)) { call.resolve(JSObject().put("connected", true)); return@launch }
+                if (granted.containsAll(askPermissions)) { call.resolve(JSObject().put("connected", true)); return@launch }
                 withContext(Dispatchers.Main) {
-                    val intent = PermissionController.createRequestPermissionResultContract().createIntent(context, requiredPermissions)
+                    val intent = PermissionController.createRequestPermissionResultContract().createIntent(context, askPermissions)
                     startActivityForResult(call, intent, "connectResult")
                 }
             } catch (e: Exception) { call.reject("Health Connect could not open: " + (e.message ?: "unknown error")) }
@@ -125,7 +144,7 @@ class RecompHealthPlugin : Plugin() {
                 if (!granted.containsAll(requiredPermissions)) {
                     withContext(Dispatchers.Main) {
                         val contract = PermissionController.createRequestPermissionResultContract()
-                        val intent: Intent = contract.createIntent(context, requiredPermissions)
+                        val intent: Intent = contract.createIntent(context, askPermissions)
                         startActivityForResult(call, intent, "permissionsResult")
                     }
                 } else {
@@ -151,6 +170,69 @@ class RecompHealthPlugin : Plugin() {
         io.launch {
             try { readAggregate(call, HealthConnectClient.getOrCreate(context), date) }
             catch (e: Exception) { call.reject("Unable to read Health Connect activity: " + (e.message ?: "unknown error")) }
+        }
+    }
+
+    // v3.30: weigh-ins and workouts from the last N days, and today's heart rate.
+    // Each part is read only if its permission was granted; nothing is written.
+    @PluginMethod
+    fun readExtras(call: PluginCall) {
+        val days = (call.getInt("days") ?: 14).coerceIn(1, 30).toLong()
+        if (HealthConnectClient.getSdkStatus(context) != HealthConnectClient.SDK_AVAILABLE) {
+            call.reject("Health Connect is unavailable."); return
+        }
+        io.launch {
+            try {
+                val client = HealthConnectClient.getOrCreate(context)
+                val granted = client.permissionController.getGrantedPermissions()
+                val zone = ZoneId.systemDefault()
+                val today = LocalDate.now(zone)
+                val from = today.minusDays(days - 1).atStartOfDay(zone).toInstant()
+                val now = Instant.now()
+                val out = JSObject().put("today", today.toString())
+                val pm = context.packageName
+                if (granted.contains(HealthPermission.getReadPermission(WeightRecord::class))) {
+                    val list = JSArray()
+                    val res = client.readRecords(ReadRecordsRequest(WeightRecord::class, TimeRangeFilter.between(from, now), pageSize = 200))
+                    for (r in res.records) {
+                        list.put(JSObject().put("date", r.time.atZone(zone).toLocalDate().toString())
+                            .put("time", r.time.toEpochMilli()).put("kg", r.weight.inKilograms)
+                            .put("app", r.metadata.dataOrigin.packageName))
+                    }
+                    out.put("weights", list)
+                }
+                if (granted.contains(HealthPermission.getReadPermission(HeartRateRecord::class))) {
+                    val start = today.atStartOfDay(zone).toInstant()
+                    val agg = client.aggregate(AggregateRequest(
+                        metrics = setOf(HeartRateRecord.BPM_AVG, HeartRateRecord.BPM_MIN, HeartRateRecord.BPM_MAX),
+                        timeRangeFilter = TimeRangeFilter.between(start, now)))
+                    val hr = JSObject()
+                    agg[HeartRateRecord.BPM_AVG]?.let { hr.put("avg", it) }
+                    agg[HeartRateRecord.BPM_MIN]?.let { hr.put("min", it) }
+                    agg[HeartRateRecord.BPM_MAX]?.let { hr.put("max", it) }
+                    if (granted.contains(HealthPermission.getReadPermission(RestingHeartRateRecord::class))) {
+                        val rest = client.readRecords(ReadRecordsRequest(RestingHeartRateRecord::class,
+                            TimeRangeFilter.between(today.minusDays(2).atStartOfDay(zone).toInstant(), now), pageSize = 20))
+                        rest.records.maxByOrNull { it.time }?.let { hr.put("resting", it.beatsPerMinute) }
+                    }
+                    out.put("heartRate", hr)
+                }
+                if (granted.contains(HealthPermission.getReadPermission(ExerciseSessionRecord::class))) {
+                    val list = JSArray()
+                    val res = client.readRecords(ReadRecordsRequest(ExerciseSessionRecord::class, TimeRangeFilter.between(from, now), pageSize = 100))
+                    for (r in res.records) {
+                        val app = r.metadata.dataOrigin.packageName
+                        if (app == pm) continue
+                        list.put(JSObject().put("id", r.metadata.id).put("start", r.startTime.toEpochMilli())
+                            .put("end", r.endTime.toEpochMilli()).put("type", r.exerciseType)
+                            .put("title", r.title ?: "").put("app", app))
+                    }
+                    out.put("workouts", list)
+                }
+                withContext(Dispatchers.Main) { call.resolve(out) }
+            } catch (e: Exception) {
+                withContext(Dispatchers.Main) { call.reject("Couldn't read Health Connect: " + (e.message ?: "unknown error")) }
+            }
         }
     }
 

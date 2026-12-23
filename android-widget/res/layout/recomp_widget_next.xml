@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- v3.30 W3 "Next workout" 2x2: plan name, method, Start. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/w3_root" android:layout_width="match_parent" android:layout_height="match_parent"
+    android:background="@drawable/recomp_widget_bg" android:orientation="vertical" android:padding="14dp">
+    <TextView android:id="@+id/w3_kicker" android:layout_width="wrap_content" android:layout_height="wrap_content" android:letterSpacing="0.11"
+        android:text="UP NEXT" android:textColor="#9378FF" android:textSize="10sp" android:textStyle="bold" />
+    <TextView android:id="@+id/w3_title" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:layout_marginTop="4dp"
+        android:ellipsize="end" android:maxLines="3" android:text="Open Recomp to pick a plan" android:textColor="#F5F4FF" android:textSize="16sp" android:textStyle="bold" />
+    <TextView android:id="@+id/w3_meta" android:layout_width="match_parent" android:layout_height="wrap_content" android:ellipsize="end" android:maxLines="1"
+        android:textColor="#B4B2CC" android:textSize="11sp" />
+    <TextView android:id="@+id/w3_start" android:layout_width="match_parent" android:layout_height="38dp" android:layout_marginTop="8dp"
+        android:background="@drawable/recomp_widget_btn_primary" android:gravity="center" android:text="Start" android:textColor="#FFFFFF" android:textSize="14sp" android:textStyle="bold" />
+</LinearLayout>

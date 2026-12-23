@@ -58,7 +58,7 @@ export function openNutrition({mode='home',meal,save,manual,notify,lookupProduct
   const missing=food.source==='Open Food Facts'?nutrients.filter(k=>food.per100?.[k]==null):[];
   return `<div class="nf-macros"><div class="nf-kcal"><span>${food.source==='Open Food Facts'?'Packaged nutrition':'Estimated nutrition'}</span><strong>${fmt(v.calories)} <small>kcal</small></strong></div><div class="nf-macro-grid"><span><b>${value('protein')}</b><small>Protein</small></span><span><b>${value('carbs')}</b><small>Carbs</small></span><span><b>${value('fat')}</b><small>Fat</small></span><span><b>${value('fibre')}</b><small>Fibre</small></span></div>${missing.length?`<p class="nf-missing-note">Not listed: ${missing.map(esc).join(', ')}. You can fill in these values from the packet. Unfilled values are logged as 0 and labelled incomplete.</p>`:''}</div>`;
  }
- function foodRow(food){return `<button class="nf-food-result" type="button" data-nf="pick" data-id="${esc(food.id)}"><span><b>${esc(food.name)}</b><small>${food.portion?`${esc(food.portion)} · ${fmt(Math.round(food.per100.calories*food.defaultGrams/100))} kcal`:`${esc(food.category)} · ≈${fmt(food.per100.calories)} kcal/100g`}</small></span><span class="nf-result-arrow" aria-hidden="true">+</span></button>`;}
+ function foodRow(food){return `<button class="nf-food-result" type="button" data-nf="pick" data-id="${esc(food.id)}"><span><b>${esc(food.name)}</b><small>${food.defaultGrams?`${food.portion?esc(food.portion):`1 serving · ${fmt(food.defaultGrams)} g`} · ${fmt(Math.round(food.per100.calories*food.defaultGrams/100))} kcal`:`100 g · ${fmt(food.per100.calories)} kcal`}</small></span><span class="nf-result-arrow" aria-hidden="true">+</span></button>`;}
  function results(q,limit=12){if(!String(q||'').trim()&&shortcuts)return quickPicks();return searchFoods(q,limit).map(foodRow).join('')||'<p class="nf-empty">No matching food. Try another name or enter it manually.</p>';}
  // Empty search: shortcuts for the meal being logged, before any typing.
  function quickPicks(){
@@ -75,7 +75,13 @@ export function openNutrition({mode='home',meal,save,manual,notify,lookupProduct
  <button class="nf-choice" data-nf="go" data-mode="search"><span class="nf-choice-icon">${ico('search')}</span><span><b>Search food</b><small>Everyday basics and Indian meals · works offline</small></span><span class="nf-chevron">›</span></button>
  <button class="nf-choice" data-nf="go" data-mode="photo"><span class="nf-choice-icon">${ico('photo')}</span><span><b>Photo meal</b><small>Take a photo or choose from your gallery</small></span><span class="nf-chevron">›</span></button>
  <button class="nf-choice" data-nf="go" data-mode="barcode"><span class="nf-choice-icon">${ico('barcode')}</span><span><b>Scan barcode</b><small>Look up packaged foods</small></span><span class="nf-chevron">›</span></button></div><button class="nf-text-action nf-home-manual" data-nf="manual">Enter nutrition manually</button>`;}
- function search(){return `<p class="nf-subtle">${FOOD_ITEMS.length.toLocaleString('en-GB')} foods, from everyday basics like eggs and avocado to Indian home cooking. Find one, then confirm the portion.</p><label class="nf-field nf-search-field"><span class="nf-sr">Find a food</span><input id="nf-search" type="search" value="${esc(query)}" placeholder="Search egg, avocado, roti, dal…" autocomplete="off" spellcheck="false"></label><div id="nf-results" class="nf-food-results">${results(query)}</div><button class="nf-text-action" data-nf="manual">Can't find it? Enter manually</button>`;}
+ // v3.30: the search intro shows until the first food is logged, then stays out of the way.
+ // v3.30: remember how each food was last logged ("2 eggs", "30 g"), on this device.
+ function lastUnitFor(id){try{return JSON.parse(localStorage.getItem('recomp-food-units')||'{}')[id]||null;}catch{return null;}}
+ function rememberUnit(id){try{const all=JSON.parse(localStorage.getItem('recomp-food-units')||'{}');all[id]={unit,qty:Number(qty)};const keys=Object.keys(all);if(keys.length>400)delete all[keys[0]];localStorage.setItem('recomp-food-units',JSON.stringify(all));}catch{}}
+ function introSeen(){try{return localStorage.getItem('recomp-nf-intro-seen')==='1';}catch{return false;}}
+ function markIntroSeen(){try{localStorage.setItem('recomp-nf-intro-seen','1');}catch{}}
+ function search(){return `${introSeen()?'':`<p class="nf-subtle">${FOOD_ITEMS.length.toLocaleString('en-GB')} foods, from everyday basics like eggs and avocado to Indian home cooking. Find one, then confirm the portion.</p>`}<label class="nf-field nf-search-field"><span class="nf-sr">Find a food</span><input id="nf-search" type="search" value="${esc(query)}" placeholder="Search egg, avocado, roti, dal…" autocomplete="off" spellcheck="false"></label><div id="nf-results" class="nf-food-results">${results(query)}</div><button class="nf-text-action" data-nf="manual">Can't find it? Enter manually</button>`;}
  // v3.29: a portion can be weighed (g or mg) or counted (pieces, slices, servings).
  function pieceOf(food){return food?.piece||{grams:Number(food?.defaultGrams)||100,one:'serving',many:'servings'};}
  function toGrams(){const p=pieceOf(selected),n=Number(qty);if(!Number.isFinite(n))return NaN;return unit==='mg'?n/1000:unit==='pc'?n*p.grams:n;}
@@ -191,7 +197,7 @@ ${suggestions.length?`<div class="nf-suggestions"><span class="nf-section-label"
   });
  }
  function back(){stopAiScan();aiStatus='idle';aiMessage='';aiIssue='';if(recognising)stopRecognition();if(page==='home'||(page===entryPage&&!(page==='photo'&&photoStep==='review'))){close();return;}if(page==='portion'){page=priorPage;}else if(page==='photo'&&photoStep==='review'){photoStep='choose';}else page='home';stopCamera();render();}
- function selectFood(item,origin='search'){selected=item;grams=item.defaultGrams||100;if(item.piece){unit='pc';qty=Math.round(grams/item.piece.grams*4)/4||1;grams=qty*item.piece.grams;}else{unit='g';qty=grams;}priorPage=origin;page='portion';render();}
+ function selectFood(item,origin='search'){selected=item;grams=item.defaultGrams||100;if(item.piece){unit='pc';qty=Math.round(grams/item.piece.grams*4)/4||1;grams=qty*item.piece.grams;}else{unit='g';qty=grams;}const used=lastUnitFor(item.id);if(used&&['g','mg','pc'].includes(used.unit)&&Number(used.qty)>0){unit=used.unit;qty=Number(used.qty);grams=toGrams();if(!Number.isFinite(grams)||grams<=0){unit='g';qty=grams=item.defaultGrams||100;}}priorPage=origin;page='portion';render();}
  function addPhotoFood(id){const food=findFood(id);if(!food)return;if(photoFoods.length>=14){notice='Maximum 14 foods per meal.';render();return;}photoFoods.push({id,grams:food.defaultGrams||100});photoSearchVisible=false;photoQuery='';suggestions=suggestions.filter(f=>f.id!==id);render();}
  function setImage(file){if(recognising)stopRecognition();stopAiScan();aiMeal=null;aiModel='';aiIssue='';aiStatus='idle';aiMessage='';photoSeparateMode=false;if(!file)return;if(!file.type.startsWith('image/')){notice='Please choose a photograph.';render();return;}if(file.size>18*1024*1024){notice='Please choose a photo smaller than 18 MB.';render();return;}
   if(imageURL)URL.revokeObjectURL(imageURL);imageFile=file;imageURL=URL.createObjectURL(file);photoStep='review';photoFoods=[];suggestions=[];notice='';render();
@@ -413,7 +419,7 @@ ${suggestions.length?`<div class="nf-suggestions"><span class="nf-section-label"
   finally{URL.revokeObjectURL(url);}
  }
  function validate(){if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||Number.isNaN(Date.parse(date+'T12:00:00')))throw Error('Choose a valid date.');if(!meals.includes(selectedMeal))throw Error('Choose a meal.');}
- async function saveEntries(entries){if(saving||!entries.length)return;saving=true;render();try{await save(entries);close();}catch(err){saving=false;notice=err?.message||'Could not save your food.';render();}}
+ async function saveEntries(entries){if(saving||!entries.length)return;saving=true;render();try{await save(entries);markIntroSeen();close();}catch(err){saving=false;notice=err?.message||'Could not save your food.';render();}}
  async function action(e){const target=e.target.closest('[data-nf]');if(!target)return;const a=target.dataset.nf;e.preventDefault();
   if(a==='close'){close();return;}if(a==='back'){back();return;}if(a==='go'){go(target.dataset.mode);return;}if(a==='take'&&cameraSupported()){launchCamera();return;}if(a==='gallery'||a==='take'){host.querySelector(a==='gallery'?'#nf-gallery-input':'#nf-camera-input').click();return;}
   if(a==='manual'){close();manual(selectedMeal);return;}if(a==='barcode-image'){host.querySelector('#nf-barcode-image')?.click();return;}
@@ -430,6 +436,7 @@ ${suggestions.length?`<div class="nf-suggestions"><span class="nf-section-label"
     validate();
     grams=toGrams();if(!Number.isFinite(grams)||grams<0.001||grams>5000){notice=unit==='pc'?'Enter how many you had, up to 5 kg in total.':'Enter a portion between 1 mg and 5,000 g.';render();return;}
     const missing=selected.source==='Open Food Facts'?nutrients.filter(k=>selected.per100?.[k]==null):[];
+    rememberUnit(selected.id);
     await saveEntries([{...amount(selected,grams),date,meal:selectedMeal,name:selected.name,grams:Math.round(grams*1000)/1000,...(unit==='pc'?{pieces:Number(qty),pieceLabel:Number(qty)===1?pieceOf(selected).one:pieceOf(selected).many}:{}),source:selected.source||'Recomp sample recipe estimate',foodId:selected.id,missingNutrition:missing}]);return;
    }
   if(a==='toggle-photo-alternative'&&page==='photo'){photoSeparateMode=!photoSeparateMode;render();return;}

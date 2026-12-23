@@ -42,7 +42,7 @@ test('wizard shows one step at a time with a tape line, tabs and the last value'
  const html=measureWizard({i:1,values:{chest:'100'},unit:'cm',date:'2026-11-04',last:measurements[2]});
  assert.match(html,/STEP 2 OF 13/);
  assert.match(html,/<ellipse class="tape"/);
- assert.match(html,/Belly button in cm/);
+ assert.match(html,/Waist in cm/);
  assert.match(html,/Last time: 88\.9 cm/);
  assert.match(html,/✓ Chest/,'filled steps are ticked');
  assert.match(html,/data-action="mw-go" data-step="12"/);
@@ -62,7 +62,7 @@ test('photo dates group by day; comparing lists weight and shared measurements',
  assert.deepEqual(days.map(d=>d.date),['2026-10-20','2026-10-06']);
  assert.deepEqual(days[1].photos.map(p=>p.view),['Front','Back']);
  const rows=compareRows('2026-10-20','2026-10-06',{weights,measurements},'in');
- assert.deepEqual(rows.map(r=>r.label),['Weight','Chest','Belly button']);
+ assert.deepEqual(rows.map(r=>r.label),['Weight','Chest','Waist']);
  assert.equal(rows[0].change,'−1.3 kg');
  const list=photosPanel({photos,weights,measurements,picked:['2026-10-06','2026-10-20']});
  assert.match(list,/data-action="photo-compare">Compare 6 Oct and 20 Oct/);

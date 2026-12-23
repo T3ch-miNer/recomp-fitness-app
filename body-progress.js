@@ -6,8 +6,8 @@
 // stay correct. They are shown and entered in the unit the person picks.
 export const MEASURES=Object.freeze([
  {key:'chest',short:'Chest',label:'Chest',tip:'Around the fullest part of your chest, just under the armpits. Keep the tape level and breathe normally.',tape:[60,82,26,5]},
- {key:'belly',short:'Waist',label:'Belly button',tip:'Straight round your waist at belly-button height. Relax and breathe out. Don’t pull your stomach in.',tape:[60,114,23,5]},
- {key:'below',short:'Lower',label:'Below belly button',tip:'About two finger-widths below your belly button, level all the way round.',tape:[60,128,23.5,5]},
+ {key:'belly',short:'Waist',label:'Waist',tip:'Straight round your waist at belly-button height. Relax and breathe out. Don’t pull your stomach in.',tape:[60,114,23,5]},
+ {key:'below',short:'Low belly',label:'Low belly',tip:'About two finger-widths below your belly button, level all the way round.',tape:[60,128,23.5,5]},
  {key:'shoulders',short:'Shoulders',label:'Shoulders',tip:'Around the widest part of your shoulders, arms relaxed by your sides.',tape:[60,63,33,5]},
  {key:'neck',short:'Neck',label:'Neck',tip:'Just below the Adam’s apple. Snug, but not tight.',tape:[60,48,9,3]},
  {key:'rightBicep',short:'R arm',label:'Right bicep (relaxed)',tip:'Around the middle of your upper arm, with the arm hanging relaxed.',tape:[29,84,8,3]},

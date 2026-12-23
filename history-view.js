@@ -31,7 +31,7 @@ export function orderedWorkoutPlans(plans=[],history=[]){
    return a.index-b.index;
   }).map(item=>item.plan);
 }
-export function workoutHistoryHtml(history=[]){
+export function workoutHistoryHtml(history=[],{external=[]}={}){
  const sorted=[...history].sort((a,b)=>stamp(b)-stamp(a));
  return `<section class="history-screen" aria-labelledby="workout-history-title">
  <button class="btn history-back" type="button" data-action="history-close">← Back to workout plans</button>
@@ -49,7 +49,15 @@ export function workoutHistoryHtml(history=[]){
  <div class="history-record-actions"><button class="btn" type="button" data-action="reopen-workout-history" data-id="${safe(entry.id||'')}" ${exercises.length&&entry.id?'':'disabled'}>↶ Reopen workout</button><button class="btn danger" type="button" data-action="delete-workout-history" data-id="${safe(entry.id||'')}" data-hold="1500" ${entry.id?'':'disabled'}>Hold to delete</button></div></div>
  </details>`;
  }).join(''):'<div class="card history-empty"><b>No completed workouts yet</b><p class="muted small">Finish a workout to see its sets, duration and training history here.</p></div>'}
+ ${otherAppsHtml(external)}
  </section>`;
+}
+// v3.30: workouts other apps saved to Health Connect, newest first. Read-only.
+function otherAppsHtml(list=[]){
+ const rows=[...list].filter(w=>w&&Number.isFinite(Number(w.start))).sort((a,b)=>b.start-a.start).slice(0,30);
+ if(!rows.length)return '';
+ const when=ms=>new Date(ms).toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'});
+ return `<div class="history-other-apps"><h2 class="section-title">From other apps</h2><p class="muted small">Read from Health Connect. Edit them in the app that recorded them.</p>${rows.map(w=>`<div class="history-other-row"><span class="history-record-icon" aria-hidden="true">↗</span><span><strong>${safe(w.name)}</strong><small>${safe(when(w.start))} · ${pretty(w.minutes)} min · ${safe(w.from)}</small></span></div>`).join('')}</div>`;
 }
 export function foodHistoryHtml(entries=[]){
  const groups=new Map();
