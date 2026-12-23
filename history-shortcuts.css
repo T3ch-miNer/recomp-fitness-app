@@ -63,3 +63,14 @@
 }
 @media(prefers-reduced-motion:reduce){.history-chevron,.history-action-cluster .quick-fab{transition:none!important}}
 @supports not ((backdrop-filter:blur(5px)) or (-webkit-backdrop-filter:blur(5px))){.history-action-cluster .quick-fab.quick-history-fab{background:var(--panel)}}
+
+/* v3.30: the floating Add button shrinks to a round + while scrolling down,
+   so it covers less of the cards, and grows back when scrolling up. */
+.history-action-cluster .quick-fab{transition:padding .2s ease,width .2s ease}
+body.fab-compact .history-action-cluster:not(.is-open) .quick-fab{width:56px;padding:10px;justify-content:center}
+body.fab-compact .history-action-cluster:not(.is-open) .quick-fab .quick-fab-label{display:none}
+.history-other-apps{margin-top:22px;display:grid;gap:8px}
+.history-other-apps .section-title{margin:0}
+.history-other-row{display:flex;align-items:center;gap:12px;padding:12px 14px;border:1px solid var(--line);border-radius:16px}
+.history-other-row span:last-child{display:grid;gap:2px}
+.history-other-row small{color:var(--muted)}

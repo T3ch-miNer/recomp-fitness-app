@@ -38,7 +38,7 @@ const qStart=app.indexOf('function quickAddOptions(){'),qEnd=app.indexOf('functi
 assert.ok(qStart>0&&qEnd>qStart,'quick-add helpers present');
 const makeQuickAdd=new Function('tab','state','svg','escapeHtml','fanOpen','foodMeal',app.slice(qStart,qEnd)+'\nreturn quickAddHtml();');
 const fabExprOk=app.slice(beginFab,endFab).includes('quickAddHtml()');
-const fab=(tab,{active=false,session=null,open=false}={})=>(!active&&['nutrition','body','workouts'].includes(tab))?makeQuickAdd(tab,{session},()=>'<svg></svg>',x=>String(x),open,'Lunch'):'';
+const fab=(tab,{active=false,session=null,open=false}={})=>(!active&&['nutrition','body','workouts'].includes(tab))?makeQuickAdd(tab,{session,weights:[{kg:80}]},()=>'<svg></svg>',x=>String(x),open,'Lunch'):'';
 
 test('New plan is removed from Workouts heading but plan cards stay intact',()=>{
  assert.match(workoutView,/Up next/);
@@ -68,6 +68,7 @@ test('Workouts gets the same compact floating plus action as Food and Weight',()
  assert.match(food,/data-action="quick-recent"/);
  assert.match(food,/Adding to Lunch · change/);
  assert.match(fab('body'),/quick-fab-label">Add/);
+ assert.equal(makeQuickAdd('body',{session:null,weights:[],measurements:[],photos:[]},()=>'<svg></svg>',x=>String(x),false,'Lunch'),'','an empty Body page uses its own Add button',);
  const body=fab('body',{open:true});
  for(const action of ['add-weight','add-measurement','add-photo'])assert.match(body,new RegExp('data-action="'+action+'"'));
  assert.doesNotMatch(fab('body'),/data-action="add-weight"/,'menu items only appear once opened');

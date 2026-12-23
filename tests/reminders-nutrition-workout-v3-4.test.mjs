@@ -74,7 +74,7 @@ test('Nutrition leads with today\'s intake; the everyday plate opens as a pop-up
  assert.ok(intake>0&&planner>intake,'intake before planner');
  assert.ok(guide>intake&&guide<planner,'plate button lives in the intake card');
  assert.doesNotMatch(body,/\$\{mealGuideView\(\)\}/,'guide no longer inline on the page');
- assert.match(app,/if\(modal\.type==='meal-guide'\)return modalShell\('Your everyday plate'/);
+ assert.match(app,/if\(modal\.type==='meal-guide'\)return modalShell\('Plate guide'/);
  assert.match(app,/returnTo:modal\?\.type==='meal-guide'\?'meal-guide':null/);
 });
 

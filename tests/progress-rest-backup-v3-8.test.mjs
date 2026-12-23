@@ -105,7 +105,7 @@ test('app wiring for v3.8',()=>{
  assert.match(app,/\$\{nextWeightCard\(e,i\)\}/);
  assert.match(app,/case 'apply-next-weight':/);
  assert.match(app,/targetReps:n\(reps\)/);
- assert.match(app,/if\(document\.hidden\)void scheduleRestAlert\(state\?\.session\);else void cancelRestAlert\(\);/);
+ assert.match(app,/if\(document\.hidden\)void scheduleRestAlert\(state\?\.session,\{sound:state\?\.preferences\?\.restSound,silent:state\?\.preferences\?\.restAlertSound===false\}\);else void cancelRestAlert\(\);/);
  assert.match(app,/case 'export-csv':await exportCsv\(\);/);
  assert.match(app,/accept="\.json,application\/json"/);
  assert.match(app,/replaceYouData\(backup\.youLocal\)/);

@@ -90,12 +90,13 @@ export function trainingCard(weeks,{streak=0,target=null}={}){
  const now=weeks.at(-1)?.count||0,total=weeks.reduce((a,w)=>a+w.count,0);
  return `<section class="you-card you-chart-card" aria-labelledby="you-train-title">
  <div class="you-card-top"><h2 id="you-train-title">Training</h2><span class="you-muted">${streak?`${streak}-week streak`:'Workouts per week'}</span></div>
- <div class="you-stat-row"><span><b>${now}</b>${target?` / ${target}`:''} this week</span><span><b>${total}</b> in 8 weeks</span></div>
- <div class="week-bars" role="img" aria-label="Workouts per week for 8 weeks: ${weeks.map(w=>w.count).join(', ')}">
+ ${total?'':`<p class="you-caption">Your weekly bars start here after your first workout.${target?` Goal: ${target} a week.`:''}</p>`}
+ ${!total?'':`<div class="you-stat-row"><span><b>${now}</b>${target?` / ${target}`:''} this week</span><span><b>${total}</b> in 8 weeks</span></div>`}
+ ${!total?'':`<div class="week-bars" role="img" aria-label="Workouts per week for 8 weeks: ${weeks.map(w=>w.count).join(', ')}">
   ${target?`<span class="week-target" style="bottom:${Math.round(target/max*100)}%"></span>`:''}
   ${weeks.map((w,i)=>`<span class="week-col"><span class="week-bar${i===weeks.length-1?' now':''}" style="height:${w.count?Math.max(6,Math.round(w.count/max*100)):0}%"></span></span>`).join('')}
  </div>
- <div class="week-labels"><span>${esc(label(weeks[0].start))}</span><span>This week</span></div>
+ <div class="week-labels"><span>${esc(label(weeks[0].start))}</span><span>This week</span></div>`}
  </section>`;
 }
 

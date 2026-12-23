@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- v3.30 W5 "Workout" 4x2: rest countdown, up next, +30s / Skip / Set done.
+     With no workout running it shows the next plan and Start. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/w5_root" android:layout_width="match_parent" android:layout_height="match_parent"
+    android:background="@drawable/recomp_widget_bg">
+
+    <LinearLayout android:id="@+id/w5_live" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:padding="14dp" android:visibility="gone">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical" android:orientation="horizontal">
+            <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
+                <TextView android:id="@+id/w5_kicker" android:layout_width="wrap_content" android:layout_height="wrap_content" android:letterSpacing="0.11"
+                    android:text="RESTING" android:textColor="#9378FF" android:textSize="10sp" android:textStyle="bold" />
+                <TextView android:id="@+id/w5_exercise" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="2dp"
+                    android:ellipsize="end" android:maxLines="1" android:textColor="#F5F4FF" android:textSize="15sp" android:textStyle="bold" />
+                <TextView android:id="@+id/w5_text" android:layout_width="match_parent" android:layout_height="wrap_content" android:ellipsize="end" android:maxLines="1"
+                    android:textColor="#B4B2CC" android:textSize="11sp" />
+            </LinearLayout>
+            <Chronometer android:id="@+id/w5_timer" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="10dp"
+                android:textColor="#F5F4FF" android:textSize="30sp" android:textStyle="bold" />
+        </LinearLayout>
+        <LinearLayout android:layout_width="match_parent" android:layout_height="40dp" android:layout_marginTop="12dp" android:orientation="horizontal">
+            <TextView android:id="@+id/w5_plus" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_marginEnd="6dp"
+                android:background="@drawable/recomp_widget_btn" android:gravity="center" android:text="+30s" android:textColor="#F5F4FF" android:textSize="13sp" android:textStyle="bold" />
+            <TextView android:id="@+id/w5_skip" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_marginEnd="6dp"
+                android:background="@drawable/recomp_widget_btn" android:gravity="center" android:text="Skip rest" android:textColor="#F5F4FF" android:textSize="13sp" android:textStyle="bold" />
+            <TextView android:id="@+id/w5_done" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1"
+                android:background="@drawable/recomp_widget_btn_primary" android:gravity="center" android:text="Set done" android:textColor="#FFFFFF" android:textSize="13sp" android:textStyle="bold" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <LinearLayout android:id="@+id/w5_idle" android:layout_width="match_parent" android:layout_height="match_parent" android:gravity="center_vertical" android:orientation="horizontal" android:padding="14dp">
+        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:letterSpacing="0.11"
+                android:text="NO WORKOUT RUNNING · UP NEXT" android:textColor="#9378FF" android:textSize="10sp" android:textStyle="bold" />
+            <TextView android:id="@+id/w5_plan" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="3dp"
+                android:ellipsize="end" android:maxLines="2" android:text="Open Recomp to pick a plan" android:textColor="#F5F4FF" android:textSize="16sp" android:textStyle="bold" />
+            <TextView android:id="@+id/w5_plan_meta" android:layout_width="match_parent" android:layout_height="wrap_content" android:ellipsize="end" android:maxLines="1"
+                android:textColor="#B4B2CC" android:textSize="11sp" />
+        </LinearLayout>
+        <TextView android:id="@+id/w5_start" android:layout_width="96dp" android:layout_height="44dp" android:layout_marginStart="10dp"
+            android:background="@drawable/recomp_widget_btn_primary" android:gravity="center" android:text="Start" android:textColor="#FFFFFF" android:textSize="14sp" android:textStyle="bold" />
+    </LinearLayout>
+</FrameLayout>

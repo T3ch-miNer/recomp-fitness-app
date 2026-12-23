@@ -75,3 +75,50 @@ export function mergeDailyActivity(existing,incoming) {
   for(const key of ['sources','stepsFrom','combinedSteps'])delete kept[key];
   return [...current.filter(x=>x?.date!==data.date),{...kept,...data}];
 }
+
+// ---------- v3.30: weight, heart rate and other apps' workouts ----------
+// Exercise types Health Connect uses most often, in plain words.
+const EXERCISE_NAMES={2:'Badminton',4:'Baseball',5:'Basketball',8:'Cycling',9:'Indoor cycling',10:'Boot camp',11:'Boxing',13:'Calisthenics',14:'Cricket',16:'Dancing',25:'Elliptical',26:'Exercise class',27:'Fencing',28:'American football',29:'Australian football',31:'Frisbee',32:'Golf',33:'Guided breathing',34:'Gymnastics',35:'Handball',36:'HIIT',37:'Hiking',38:'Ice hockey',39:'Ice skating',44:'Martial arts',46:'Paddling',47:'Paragliding',48:'Pilates',50:'Racquetball',51:'Rock climbing',52:'Roller hockey',53:'Rowing',54:'Rowing machine',55:'Rugby',56:'Running',57:'Treadmill run',58:'Sailing',59:'Scuba diving',60:'Skating',61:'Skiing',62:'Snowboarding',63:'Snowshoeing',64:'Football',65:'Softball',66:'Squash',68:'Stair climbing',69:'Stair machine',70:'Strength training',71:'Stretching',72:'Surfing',73:'Swimming',74:'Pool swim',75:'Table tennis',76:'Tennis',78:'Volleyball',79:'Walking',80:'Water polo',81:'Weightlifting',82:'Wheelchair',83:'Yoga',0:'Workout'};
+export function exerciseTypeName(type){return EXERCISE_NAMES[Number(type)]||'Workout';}
+const isDate=d=>/^\d{4}-\d{2}-\d{2}$/.test(String(d||''));
+
+export function validateHealthExtras(payload){
+ const out={weights:[],heartRate:null,workouts:[]};
+ if(!payload||typeof payload!=='object')return out;
+ for(const w of Array.isArray(payload.weights)?payload.weights.slice(0,200):[]){
+  const kg=Number(w?.kg);if(!isDate(w?.date)||!Number.isFinite(kg)||kg<20||kg>400)continue;
+  out.weights.push({date:w.date,time:Number(w.time)||0,kg:Math.round(kg*10)/10,from:healthSourceName(w.app)});
+ }
+ const hr=payload.heartRate;
+ if(hr&&typeof hr==='object'){
+  const ok=v=>Number.isFinite(Number(v))&&Number(v)>=25&&Number(v)<=250?Math.round(Number(v)):null;
+  const clean={avg:ok(hr.avg),min:ok(hr.min),max:ok(hr.max),resting:ok(hr.resting)};
+  if(Object.values(clean).some(v=>v!=null))out.heartRate=clean;
+ }
+ for(const w of Array.isArray(payload.workouts)?payload.workouts.slice(0,100):[]){
+  const start=Number(w?.start),end=Number(w?.end);
+  if(!Number.isFinite(start)||!Number.isFinite(end)||end<=start||end-start>24*3600e3)continue;
+  const title=String(w?.title||'').trim().slice(0,80);
+  out.workouts.push({id:String(w?.id||start).slice(0,80),start,end,minutes:Math.max(1,Math.round((end-start)/60000)),name:title||exerciseTypeName(w?.type),type:Number(w?.type)||0,from:healthSourceName(w?.app)});
+ }
+ return out;
+}
+export async function readHealthExtras(days=14){
+ const p=globalThis.Capacitor?.Plugins?.RecompHealth;
+ if(!nativeHealthAvailable()||typeof p?.readExtras!=='function')return null;
+ return validateHealthExtras(await p.readExtras({days}));
+}
+// Add Health Connect weigh-ins for days that have no weight yet. Never
+// overwrites what the person typed. Keeps the latest reading per day.
+export function mergeHealthWeights(existing,incoming){
+ const list=Array.isArray(existing)?[...existing]:[];
+ const byDay=new Map();
+ for(const w of incoming||[]){const prev=byDay.get(w.date);if(!prev||w.time>prev.time)byDay.set(w.date,w);}
+ let added=0;
+ for(const [date,w] of byDay){
+  const i=list.findIndex(x=>x?.date===date);
+  if(i>=0){if(list[i].source==='Health Connect'&&list[i].kg!==w.kg){list[i]={...list[i],kg:w.kg};}continue;}
+  list.push({id:'hc-w-'+date,date,kg:w.kg,source:'Health Connect',from:w.from});added++;
+ }
+ return {weights:list,added};
+}

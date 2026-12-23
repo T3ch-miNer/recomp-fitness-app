@@ -131,7 +131,7 @@ class RecompSystemPlugin : Plugin() {
             if (resting) {
                 val next = JSObject(spec.toString()).put("restEndsAt", 0L)
                 next.put("text", spec.getString("nextText") ?: text)
-                val r = Runnable { if (last != null) { last = next; show(context, next) } }
+                val r = Runnable { if (last != null) { last = next; show(context, next) }; try { RecompMoreWidgets.refreshAll(context) } catch (_: Exception) {} }
                 restOver = r
                 main.postDelayed(r, max(0L, restEndsAt - System.currentTimeMillis()) + 300L)
             }
