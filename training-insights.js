@@ -112,7 +112,7 @@ export function renderMonthRecap(r,{canGoForward=false}={}){
  <p class="recap-headline">${esc(recapHeadline(r))}</p>
  ${r.sessions?'':`<button type="button" class="btn primary block recap-start" data-action="tab" data-tab="workouts">Pick a workout</button>`}
  ${!r.sessions?'':`<div class="recap-tiles">${tiles.map(([v,l])=>`<div><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join('')}</div>`}
- ${r.topExercise?`<p class="recap-line"><span>Most trained</span><b>${esc(r.topExercise.name)}</b><small>${r.topExercise.sets} sets</small></p>`:''}
+ ${r.topExercise?`<p class="recap-line"><span>Most trained</span><b>${esc(r.topExercise.name)}</b><small>${r.topExercise.sets} set${r.topExercise.sets===1?'':'s'}</small></p>`:''}
  ${r.favouriteDay?`<p class="recap-line"><span>Favourite day</span><b>${esc(r.favouriteDay)}</b></p>`:''}
  ${r.records.length?`<div class="recap-records"><span>New bests</span>${r.records.slice(0,4).map(p=>`<p><b>${esc(p.exercise)}</b><small>${esc(String(p.kg))} kg</small></p>`).join('')}</div>`:''}
  ${r.sessions?`<button type="button" class="btn primary block" data-action="share-recap">Share my month</button>`:''}

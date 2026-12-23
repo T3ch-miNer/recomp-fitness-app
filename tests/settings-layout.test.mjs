@@ -31,7 +31,7 @@ function build({signedIn=true,draft=null,advanced=false}={}){
  s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),
  ()=>'system',()=>false,{getItem:()=>null},()=>'',draft,advanced,'Connected',{foods:[],workouts:[],exercises:[]},'',false,'',false,
  reminderSummary,renderReminderSettings,()=>false,'granted',x=>Math.round(Number(x)||0).toLocaleString('en-GB'),backupAge,()=>false,paletteById,paletteSettingsHtml,()=>normalisePalette(undefined),
- KIT,defaultPlaces,activeKit,missingKit,ART_CREDIT,()=>'',()=>'',{},()=>'<section>Rest timer sound</section>'
+ KIT,defaultPlaces,activeKit,missingKit,ART_CREDIT,()=>'',()=>'',{},()=>'<section>Rest timer sound<button data-action="notification-permission"></button></section>'
  );
  return client;
 }

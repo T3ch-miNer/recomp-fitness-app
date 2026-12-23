@@ -73,7 +73,7 @@ export function renderGiantSetView(session,{picture=()=>'',hint=()=>'',workoutNo
     ${hint(e,i)?`<div class="wk-now-hint">${hint(e,i)}</div>`:''}
     <div class="giant-active-fields">
      <div class="giant-input-pair">
-      ${hidesWeight(e)?`<div class="giant-bw"><span>Weight</span><button type="button" class="giant-bw-btn" data-action="show-weight" data-ex="${i}">Bodyweight · <u>Add kg</u></button></div>`:`<label><span>Weight (kg)</span><input class="input set-input" data-setfield="kg" data-ex="${i}" data-set="${round}" aria-label="Weight for ${safe(e.name)} round ${round+1}" type="number" inputmode="decimal" min="0" step="0.5" value="${Number(set.kg)>0?value:''}" placeholder="—"/></label>`}
+      ${hidesWeight(e)?`<div class="giant-bw"><span>Bodyweight</span><button type="button" class="giant-bw-btn" data-action="show-weight" aria-label="Bodyweight. Add a weight" data-ex="${i}"><u>+ Add kg</u></button></div>`:`<label><span>Weight (kg)</span><input class="input set-input" data-setfield="kg" data-ex="${i}" data-set="${round}" aria-label="Weight for ${safe(e.name)} round ${round+1}" type="number" inputmode="decimal" min="0" step="0.5" value="${Number(set.kg)>0?value:''}" placeholder="—"/></label>`}
       <label><span>${unit==='sec'?'Seconds':unit==='min'?'Minutes':'Reps'}</span><input class="input set-input" data-setfield="reps" data-ex="${i}" data-set="${round}" aria-label="${unit} for ${safe(e.name)} round ${round+1}" type="number" inputmode="numeric" min="0" step="1" value="${reps}"/></label>
      </div>
      ${holdControls(session,e,i,round,set)}
