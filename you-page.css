@@ -219,3 +219,29 @@
 .you-toggle span{position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:transform .2s;box-shadow:0 1px 3px rgba(0,0,0,.3)}
 .you-toggle.is-on{background:var(--accent)}
 .you-toggle.is-on span{transform:translateX(18px)}
+
+/* v3.31 Sleep card */
+.sleep-dial{width:100%;height:auto;display:block;margin:4px 0 2px;touch-action:none}
+.sd-track{fill:none;stroke:color-mix(in srgb,var(--text) 10%,transparent);stroke-width:12;stroke-linecap:round}
+.sd-range{fill:none;stroke:var(--accent);stroke-width:12;stroke-linecap:round}
+.sd-tick{fill:var(--muted);font-size:10px}
+.sd-dur{fill:var(--text);font-size:30px;font-weight:700;font-family:var(--font-display,inherit);letter-spacing:-.02em}
+.sd-times{fill:var(--muted);font-size:12px}
+.sd-handle{cursor:grab;outline:none}
+.sd-handle:focus-visible circle:first-child{stroke:#fff;stroke-width:3}
+.sd-moon circle{fill:#6331FB}.sd-moon path{fill:#fff}
+.sd-sun>circle:first-child{fill:#FFC857}.sd-sun-core{fill:#8a5a0c}
+.sleep-chips{display:flex;flex-wrap:wrap;gap:6px;margin:2px 0 12px}
+.sleep-chips span{font-size:12px;font-weight:650;border-radius:999px;padding:5px 10px}
+.sc-bed{background:color-mix(in srgb,var(--accent) 18%,transparent);color:color-mix(in srgb,var(--accent) 50%,#fff)}
+.sc-wake{background:rgba(255,200,87,.14);color:#FFC857}
+.sc-verdict.good{background:rgba(52,211,153,.14);color:#34d399}
+.sc-verdict.warn{background:rgba(255,159,67,.14);color:#ff9f43}
+.sleep-week{border-radius:16px;padding:12px 14px;background:color-mix(in srgb,#000 30%,transparent)}
+.sw-top{display:flex;justify-content:space-between;font-size:12px;color:var(--muted)}
+.sw-bars{display:flex;align-items:flex-end;gap:8px;height:70px;margin-top:10px;padding-bottom:16px}
+.swb{flex:1;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;position:relative}
+.swb-bar{width:100%;border-radius:6px;background:color-mix(in srgb,var(--accent) 45%,transparent)}
+.swb-bar.good{background:var(--accent)}
+.swb small{position:absolute;bottom:-16px;font-size:10px;color:var(--muted)}
+.sleep-card .you-actions{margin-top:10px}

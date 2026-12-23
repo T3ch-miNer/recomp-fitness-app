@@ -83,7 +83,7 @@ export function exerciseTypeName(type){return EXERCISE_NAMES[Number(type)]||'Wor
 const isDate=d=>/^\d{4}-\d{2}-\d{2}$/.test(String(d||''));
 
 export function validateHealthExtras(payload){
- const out={weights:[],heartRate:null,workouts:[]};
+ const out={weights:[],heartRate:null,workouts:[],sleep:[]};
  if(!payload||typeof payload!=='object')return out;
  for(const w of Array.isArray(payload.weights)?payload.weights.slice(0,200):[]){
   const kg=Number(w?.kg);if(!isDate(w?.date)||!Number.isFinite(kg)||kg<20||kg>400)continue;
@@ -101,7 +101,22 @@ export function validateHealthExtras(payload){
   const title=String(w?.title||'').trim().slice(0,80);
   out.workouts.push({id:String(w?.id||start).slice(0,80),start,end,minutes:Math.max(1,Math.round((end-start)/60000)),name:title||exerciseTypeName(w?.type),type:Number(w?.type)||0,from:healthSourceName(w?.app)});
  }
+ for(const n of Array.isArray(payload.sleep)?payload.sleep.slice(0,100):[]){
+  const start=Number(n?.start),end=Number(n?.end);
+  if(!Number.isFinite(start)||!Number.isFinite(end)||end<=start||end-start>20*3600e3||end-start<20*60e3)continue;
+  out.sleep.push({start,end,minutes:Math.round((end-start)/60000),from:healthSourceName(n?.app)});
+ }
  return out;
+}
+// v3.31: one night per wake-up day, the longest session (naps don't replace it).
+// Nights typed in by hand are kept unless Health Connect has the same day.
+export function mergeSleepNights(existing,incoming){
+ const day=ms=>{const d=new Date(ms);return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;};
+ const byDay=new Map((Array.isArray(existing)?existing:[]).filter(x=>x?.date).map(x=>[x.date,x]));
+ const fresh=new Map();
+ for(const s of incoming||[]){const date=day(s.end),prev=fresh.get(date);if(!prev||s.minutes>prev.minutes)fresh.set(date,{date,start:s.start,end:s.end,minutes:s.minutes,source:'Health Connect',from:s.from});}
+ for(const [date,n] of fresh)byDay.set(date,n);
+ return [...byDay.values()].sort((a,b)=>a.date.localeCompare(b.date)).slice(-60);
 }
 export async function readHealthExtras(days=14){
  const p=globalThis.Capacitor?.Plugins?.RecompHealth;

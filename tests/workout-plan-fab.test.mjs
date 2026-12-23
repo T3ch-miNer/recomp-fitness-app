@@ -16,7 +16,7 @@ const start=app.indexOf('function workoutView(){');
 const end=app.indexOf('function elapsed(',start);
 assert.ok(start>=0&&end>start,'workout plan view present');
 const viewBuilder=new Function('state','heading','svg','escapeHtml','planActionsId',
- 'elapsed','dateDisplay','activeWorkoutView','historyPanel','workoutHistoryHtml','orderedWorkoutPlans','onlineWorkoutLibraryView','historyHeaderButton','planSubtitle','renderWorkoutList','planQuery','planFilter','planExpandedId','visiblePlans',
+ 'elapsed','dateDisplay','activeWorkoutView','historyPanel','workoutHistoryHtml','orderedWorkoutPlans','onlineWorkoutLibraryView','historyHeaderButton','planSubtitle','renderWorkoutList','planQuery','planFilter','planExpandedId','visiblePlans','weeklyMusclesHtml','today',
  app.slice(start,end)+'\nreturn workoutView;');
 const planSubtitle=new Function(app.match(/function planSubtitle[^\n]*/)[0]+'\nreturn planSubtitle;')();
 const htmlEscape=x=>String(x??'').replace(/[&<>"']/g,c=>({
@@ -28,7 +28,7 @@ const fakeState={session:null,workoutHistory:[],templates:[
 const workoutView=viewBuilder(
  fakeState,
  ()=>'<header>Workouts</header>',()=>'<svg></svg>',
- htmlEscape,null,()=>'',()=>'',()=>'',null,workoutHistoryHtml,orderedWorkoutPlans,()=>'',kind=>`<button data-action="toggle-history" data-kind="${kind}"></button>`,planSubtitle,renderWorkoutList,'','all',null,()=>orderedWorkoutPlans(fakeState.templates,fakeState.workoutHistory))();
+ htmlEscape,null,()=>'',()=>'',()=>'',null,workoutHistoryHtml,orderedWorkoutPlans,()=>'',kind=>`<button data-action="toggle-history" data-kind="${kind}"></button>`,planSubtitle,renderWorkoutList,'','all',null,()=>orderedWorkoutPlans(fakeState.templates,fakeState.workoutHistory),()=>'',()=>'2026-12-24')();
 
 const beginFab=app.indexOf("${!active&&(tab==='nutrition'||(tab==='body'&&!photoComparing)||tab==='workouts')?");
 const endFab=app.indexOf('${state.session&&!active?',beginFab);

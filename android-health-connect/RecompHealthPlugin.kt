@@ -17,6 +17,7 @@ import androidx.health.connect.client.records.WeightRecord
 import androidx.health.connect.client.records.HeartRateRecord
 import androidx.health.connect.client.records.RestingHeartRateRecord
 import androidx.health.connect.client.records.ExerciseSessionRecord
+import androidx.health.connect.client.records.SleepSessionRecord
 import androidx.health.connect.client.request.ReadRecordsRequest
 import java.time.Instant
 import androidx.health.connect.client.records.metadata.DataOrigin
@@ -49,7 +50,8 @@ class RecompHealthPlugin : Plugin() {
         HealthPermission.getReadPermission(WeightRecord::class),
         HealthPermission.getReadPermission(HeartRateRecord::class),
         HealthPermission.getReadPermission(RestingHeartRateRecord::class),
-        HealthPermission.getReadPermission(ExerciseSessionRecord::class)
+        HealthPermission.getReadPermission(ExerciseSessionRecord::class),
+        HealthPermission.getReadPermission(SleepSessionRecord::class)
     )
     private val askPermissions = requiredPermissions + optionalPermissions
 
@@ -70,6 +72,7 @@ class RecompHealthPlugin : Plugin() {
                 if (granted.contains(HealthPermission.getReadPermission(HeartRateRecord::class))) list.put("heartRate")
                 if (granted.contains(HealthPermission.getReadPermission(RestingHeartRateRecord::class))) list.put("restingHeartRate")
                 if (granted.contains(HealthPermission.getReadPermission(ExerciseSessionRecord::class))) list.put("workouts")
+                if (granted.contains(HealthPermission.getReadPermission(SleepSessionRecord::class))) list.put("sleep")
                 call.resolve(result.put("granted", list).put("connected", granted.containsAll(requiredPermissions)))
             } catch (e: Exception) { call.resolve(result.put("granted", JSArray()).put("connected", false)) }
         }
@@ -228,6 +231,17 @@ class RecompHealthPlugin : Plugin() {
                             .put("title", r.title ?: "").put("app", app))
                     }
                     out.put("workouts", list)
+                }
+                // v3.31: sleep sessions (start and end only; stages stay on the phone).
+                if (granted.contains(HealthPermission.getReadPermission(SleepSessionRecord::class))) {
+                    val list = JSArray()
+                    val res = client.readRecords(ReadRecordsRequest(SleepSessionRecord::class,
+                        TimeRangeFilter.between(from.minusSeconds(12 * 3600), now), pageSize = 100))
+                    for (r in res.records) {
+                        list.put(JSObject().put("start", r.startTime.toEpochMilli()).put("end", r.endTime.toEpochMilli())
+                            .put("app", r.metadata.dataOrigin.packageName))
+                    }
+                    out.put("sleep", list)
                 }
                 withContext(Dispatchers.Main) { call.resolve(out) }
             } catch (e: Exception) {
