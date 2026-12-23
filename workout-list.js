@@ -74,7 +74,7 @@ function typicalMinutes(plan,history){
 const subtitleOf=s=>String(s||'').replace(/\s*·\s*\d+\s+exercises?\s*$/i,'').replace(/^FTS\s*·\s*/i,'').trim();
 function shortName(name){const parts=String(name||'').split(' · ');return parts.length>1?{num:parts[0].replace(/^Workout\s*/i,''),title:parts.slice(1).join(' · ')}:{num:'',title:String(name||'')};}
 
-export function renderWorkoutList({plans=[],history=[],session=null,query='',filter='all',expandedId=null,icon=()=>'' ,now=Date.now()}={}){
+export function renderWorkoutList({plans=[],history=[],session=null,query='',filter='all',expandedId=null,icon=()=>'' ,now=Date.now(),afterNext=''}={}){
  if(!plans.length)return `<div class="card wl-empty"><b>No workout plans yet</b><p class="small muted">Tap + Workout to build your first plan.</p></div>`;
  const activePlan=session?plans.find(p=>String(p.id)===String(session.templateId)):null;
  const next=activePlan||plans[0];
@@ -105,6 +105,7 @@ export function renderWorkoutList({plans=[],history=[],session=null,query='',fil
  }).join('');
  const shownCount=plans.filter(p=>matchesPlan(p,{query,filter})).length;
  return `${up}
+ ${afterNext}
  <div class="wl-search"><label class="wl-search-field">${icon('search')}<input type="search" data-plan-search placeholder="Search ${plans.length} plans" value="${esc(query)}" aria-label="Search workout plans" autocomplete="off"/></label></div>
  ${chips}
  <div class="card wl-list" aria-live="polite">${rows}<p class="wl-none small muted" ${shownCount?'hidden':''}>No plans match. Try another word or filter.</p></div>`;

@@ -122,6 +122,7 @@ export const YOU_WIDGETS=Object.freeze([
  ['checkin','Weekly check-in','Weight and measurements trend'],
  ['habits','Habits','Daily habits and streak'],
  ['training','Training weeks','Workouts per week'],
+ ['sleep','Sleep','Plan tonight and see last nights'],
  ['recap','Monthly recap','Your month in numbers'],
  ['heatmap','Year heatmap','Training days this year'],
  ['mood','Mood','How you have been feeling'],
@@ -162,6 +163,7 @@ export function renderYouPage({date,dailyTasksDone=0,dailyTasksTotal=0,calendarH
   recap:insightsHtml.recap||'',
   heatmap:insightsHtml.heatmap||'',
   training:insightsHtml.training||'',
+  sleep:insightsHtml.sleep||'',
   phone:`${phone}
  ${native?`<div class="you-actions you-usage-actions"><button class="btn" data-action="you-usage-settings">Usage Access settings</button><button class="btn primary" data-action="you-refresh-device">Refresh usage</button>${device?'<button class="btn ghost" data-action="you-clear-device" data-hold="1500">Hold to clear usage history</button>':''}</div>`:''}`,
   habits:` <div class="you-section-title"><h2>Habits</h2><span>${streak} day streak · ${habit.completed} of ${habit.total} today</span></div>

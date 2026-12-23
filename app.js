@@ -35,7 +35,7 @@ import {openNutrition,mealForHour} from './nutrition-v2.js';
 import {FOOD_ITEMS,FOOD_COUNT,findFood,searchFoods,nutrientsForGrams,applyOnlineFoodCatalogue} from './food-db.js';
 import {loadCachedOnlineCatalogue,refreshOnlineCatalogue,validateOnlineCatalogue} from './online-catalogue.js';
 import {openMealPlanner} from './meal-planner.js';
-import {nativeHealthAvailable,readHealthConnectDay,mergeDailyActivity,describeHealthSources,readHealthExtras,mergeHealthWeights} from './health-connect.js';
+import {nativeHealthAvailable,readHealthConnectDay,mergeDailyActivity,describeHealthSources,readHealthExtras,mergeHealthWeights,mergeSleepNights} from './health-connect.js';
 import {renderYouPage,isNativeWellbeingAvailable,getYouData,habitStreak,setYouHabit,addYouHabit,removeYouHabit,readAndroidWellbeingDay,rememberDeviceDay,openUsageSettings,clearDeviceDays,getYouRaw,replaceYouData,moveYouWidget,toggleYouWidget} from './you-page.js';
 import {buildBackup,readBackup,readPortableSettings,writePortableSettings,summariseBackup,describeBackup,workoutsCsv,foodCsv,weightsCsv,saveTextFiles,backupAge,nativeFileSharing} from './backup.js';
 import {runMotion,refreshMotionClock,motionBundleReady} from './motion-bridge.js';
@@ -57,6 +57,9 @@ import {personalBests,personalBestBadge} from './rewards.js';
 import {suggestNext,setsToChange} from './progression.js';
 import {prepareRestAlerts,scheduleRestAlert,cancelRestAlert} from './rest-alert.js';
 import {hidesWeight} from './bodyweight.js';
+import {weeklyMusclesHtml} from './weekly-muscles.js';
+import {sleepCardHtml,enableSleepDial,cleanPlan,clock as sleepClock} from './sleep-card.js';
+import {renderHomeBlocks,homeLayoutEditor,moveHomeWidget,toggleHomeWidget,setHomeOrder,enableHomeDrag} from './home-layout.js';
 import {REST_SOUNDS,validRestSound,playRestSound,playTick} from './rest-sounds.js';
 
 const $ = s => document.querySelector(s);
@@ -512,6 +515,7 @@ async function syncHealthExtras(){
  if(x.weights.length){const r=mergeHealthWeights(state.weights,x.weights);state.weights=r.weights;if(r.added)notes.push(`${r.added} weigh-in${r.added===1?'':'s'} added`);}
  if(x.heartRate){const day=today(),i=state.activity.findIndex(a=>a.date===day);if(i>=0)state.activity[i]={...state.activity[i],heartRate:x.heartRate};}
  if(x.workouts.length){const old=new Set((state.externalWorkouts||[]).map(w=>w.id));state.externalWorkouts=[...(state.externalWorkouts||[]).filter(w=>Date.now()-w.start<60*864e5&&!x.workouts.some(n=>n.id===w.id)),...x.workouts].sort((a,b)=>b.start-a.start).slice(0,120);const fresh=x.workouts.filter(w=>!old.has(w.id)).length;if(fresh)notes.push(`${fresh} workout${fresh===1?'':'s'} from other apps`);}
+ if(x.sleep.length){const before=(state.sleep||[]).length;state.sleep=mergeSleepNights(state.sleep,x.sleep);const added=state.sleep.length-before;if(added>0)notes.push(`${added} night${added===1?'':'s'} of sleep`);}
  return notes.length?' '+notes.join(', ')+'.':'';
 }
 async function syncNativeActivity(){
@@ -620,17 +624,26 @@ function homeTasksSection(checked){return `<section class="dashboard-tasks" aria
   <div class="section-head"><div><h2 class="section-title">Daily tasks</h2><div class="muted small">Tap to tick · hold to edit.</div></div><div class="row daily-task-header-actions"><span class="pill">${checked}/${todaysTasks().length} done</span><button type="button" class="btn daily-plan-reopen" data-action="plan-today">${svg('calendar','tiny-icon')} Plan today</button><button type="button" class="btn task-add-btn" data-action="add-task">${svg('plus','tiny-icon')} Add</button></div></div>
   <div class="card daily-tasks">${taskList()}</div>
  </section>`;}
-function homeView(){const nutr=nutritionTotals(),act=activityToday(),w=waterSum(),checked=todaysTasks().filter(checkboxDone).length;const waterAmount=n(state.waterDefault,250)||250;const account=getClerkAccount(),viewerName=account?.firstName||account?.name?.split(/\s+/)[0]||'';return `
+function homeView(){const nutr=nutritionTotals(),act=activityToday(),w=waterSum(),checked=todaysTasks().filter(checkboxDone).length;const waterAmount=n(state.waterDefault,250)||250;const account=getClerkAccount(),viewerName=account?.firstName||account?.name?.split(/\s+/)[0]||'';const blocks={
+ checkin:`${homeCheckinHtml()}`,
+ rings:`<section class="summary-hero hero-rings foil-tint" aria-label="Today's rings"><div class="rings-wrap">${ringSvg([{pct:n(nutr.calories)/n(state.goals.calories,1),cls:'fuel',r:90},{pct:n(nutr.protein)/n(state.goals.protein,1),cls:'protein',r:75},{pct:w/n(state.goals.water,1),cls:'water',r:60}])}<div class="rings-center"><span class="rings-num">${num(Math.max(0,state.goals.calories-nutr.calories))}</span><span class="rings-label">kcal left</span></div></div><div class="rings-legend"><div class="legend-row" style="--c:var(--c-fuel)"><i></i><span>Fuel</span><b>${num(nutr.calories)}<small>/ ${num(state.goals.calories)}</small></b></div><div class="legend-row" style="--c:var(--c-protein)"><i></i><span>Protein</span><b>${num(nutr.protein)}<small>/ ${num(state.goals.protein)} g</small></b></div><div class="legend-row" style="--c:var(--c-water)"><i></i><span>Water</span><b>${num(w)}<small>/ ${num(state.goals.water)} ml</small></b></div></div></section>`,
+ protein:`${metric('Protein',nutr.protein,state.goals.protein,'g','protein','',nutr.protein>=state.goals.protein?'Gains secured':'Feed the gains')}`,
+ steps:`${metric('Steps',act.steps,state.goals.steps,'','walk','open-steps','Tap for your week')}`,
+ burnt:`${metric('Calories burnt',act.activeCalories,null,'kcal','flame','metric-active',act.activeCalories?'Tap to update':'Go on, break a sweat ↗')}`,
+ water:`${metric('Water',w,state.goals.water,'ml','water','metric-water',`Tap for +${num(waterAmount)} ml`)}`,
+ heart:`${heartRateLine(act.heartRate)}`,
+ tasks:`${homeTasksSection(checked)}`,
+ hydration:waterBottleHtml(w,waterAmount)
+ };
+ return `
 ${heading(greeting(new Date().getHours(),viewerName),new Date().toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'}))}
 <div class="dashboard-intro" role="text" aria-label="${escapeHtml(dayQuip({nutr,w,act,checked,totalTasks:todaysTasks().length}))}"><span class="orbit-dot" aria-hidden="true"></span><span data-motion-motivation aria-hidden="true">${escapeHtml(dayQuip({nutr,w,act,checked,totalTasks:todaysTasks().length}))}</span></div>
-${homeCheckinHtml()}
 ${webBackupDue()?`<div class="card row space backup-nudge"><div><b>Time for your ${autoBackupSettings(state.autoBackup).frequency==='daily'?'daily':'weekly'} backup</b><div class="small muted">${escapeHtml(backupAge(state.lastExportAt).text)}. Your records only live in this browser.</div></div><div class="row gap-4"><button class="btn ghost" data-action="backup-nudge-dismiss" aria-label="Remind me tomorrow">Later</button><button class="btn primary" data-action="export-backup">Back up</button></div></div>`:''}
-<section class="summary-hero hero-rings foil-tint" aria-label="Today's rings"><div class="rings-wrap">${ringSvg([{pct:n(nutr.calories)/n(state.goals.calories,1),cls:'fuel',r:90},{pct:n(nutr.protein)/n(state.goals.protein,1),cls:'protein',r:75},{pct:w/n(state.goals.water,1),cls:'water',r:60}])}<div class="rings-center"><span class="rings-num">${num(Math.max(0,state.goals.calories-nutr.calories))}</span><span class="rings-label">kcal left</span></div></div><div class="rings-legend"><div class="legend-row" style="--c:var(--c-fuel)"><i></i><span>Fuel</span><b>${num(nutr.calories)}<small>/ ${num(state.goals.calories)}</small></b></div><div class="legend-row" style="--c:var(--c-protein)"><i></i><span>Protein</span><b>${num(nutr.protein)}<small>/ ${num(state.goals.protein)} g</small></b></div><div class="legend-row" style="--c:var(--c-water)"><i></i><span>Water</span><b>${num(w)}<small>/ ${num(state.goals.water)} ml</small></b></div></div></section>
-<div class="metric-grid">${metric('Protein',nutr.protein,state.goals.protein,'g','protein','',nutr.protein>=state.goals.protein?'Gains secured':'Feed the gains')}${metric('Steps',act.steps,state.goals.steps,'','walk','refresh-steps',stepRefresh?'Checking…':'Tap to refresh')}${metric('Calories burnt',act.activeCalories,null,'kcal','flame','metric-active',act.activeCalories?'Tap to update':'Go on, break a sweat ↗')}${metric('Water',w,state.goals.water,'ml','water','metric-water',`Tap for +${num(waterAmount)} ml`)}</div>
-${heartRateLine(act.heartRate)}${stepRefreshInfo?`<div class="connection-note">${svg('info','tiny-icon')} <span><b>Health Connect is not available in this browser.</b> You can still enter steps and calories manually.</span><button class="btn ghost" data-action="activity">Edit</button></div>`:''}
-${homeTasksSection(checked)}
-<div class="home-tools"><div><div class="section-head"><div><h2 class="section-title">Hydration station</h2><div class="muted small">Sip. Repeat. Celebrate.</div></div><span class="small muted">${num(w)} / ${num(state.goals.water)} ml</span></div><div class="card water-panel ${w>0?'':'is-empty'}" style="--fill:${Math.min(100,Math.round(w/Math.max(1,n(state.goals.water,1))*100))}%"><button type="button" class="btn ghost water-settings water-settings-top" data-action="water-config" aria-label="Configure water amount and goal" title="Configure water">${svg('settings')}</button><div class="water-inline">${svg('water','big-icon')}<div><b>${num(w)} <span class="muted small">ml</span></b><p class="muted small">${w>=state.goals.water?'Fully hydrated. Smug, but earned.':w>0?'Your body says cheers.':'Day one of the water arc.'}</p></div></div><div class="water-stepper"><button class="water-step-button" data-action="water-minus" title="Subtract configured amount" aria-label="Subtract configured water amount">−</button><span class="water-step-amount">${num(waterAmount)} <span class="muted">ml</span><small>per tap</small></span><button class="water-step-button plus" data-action="metric-water" title="Add water" aria-label="Add ${waterAmount} millilitres of water">+</button></div></div></div></div>
-${state.session?`<div class="section-head"><h2 class="section-title">Unfinished business</h2></div><div class="card row space"><div><b>${escapeHtml(state.session.name)}</b><div class="small muted">Your session is saved and the bar is still warm.</div></div><button class="btn primary" data-action="resume-workout">Resume</button></div>`:''}`;}
+${stepRefreshInfo?`<div class="connection-note">${svg('info','tiny-icon')} <span><b>Health Connect is not available in this browser.</b> You can still enter steps and calories manually.</span><button class="btn ghost" data-action="activity">Edit</button></div>`:''}
+${homeEditing?homeLayoutEditor(state.preferences?.homeLayout):''}
+${state.session?`<div class="section-head"><h2 class="section-title">Unfinished business</h2></div><div class="card row space"><div><b>${escapeHtml(state.session.name)}</b><div class="small muted">Your session is saved and the bar is still warm.</div></div><button class="btn primary" data-action="resume-workout">Resume</button></div>`:''}
+${renderHomeBlocks(blocks,state.preferences?.homeLayout)}
+<div class="home-customise-bar"><button type="button" class="btn ghost" data-action="home-customise" aria-expanded="${homeEditing?'true':'false'}">${svg('settings','tiny-icon')} ${homeEditing?'Done':'Customise Home'}</button></div>`;}
 function mealGuideView(){
  const items=mealGuideItems();
  const renderGroup=(group)=>{
@@ -842,7 +855,7 @@ function workoutView(){
  return `${heading('Workouts','',historyHeaderButton('workouts'))}
  ${state.fitnessMode==='basic'&&state.basicProgramme?`<div class="card stack basic-programme-card"><b>Your four-week programme · ${escapeHtml(state.basicProgramme.title)}</b><p class="small muted">${state.basicProgramme.days} sessions each week · Suggested: ${state.basicProgramme.daysOfWeek.map(d=>escapeHtml(d)).join(', ')}. Move days to suit your schedule.</p><p class="small muted">${escapeHtml(state.basicProgramme.description)}</p><details><summary>Four-week progression</summary>${state.basicProgramme.progression.map(p=>`<p class="small muted">${escapeHtml(p)}</p>`).join('')}</details><button type="button" class="btn" data-action="basic-profile">Edit my Basic plan</button></div>`:''}
  ${activeSession?`<div class="card row space active-session-notice"><div><b>${escapeHtml(activeSession.name)} is in progress</b><div class="small muted"><span class="elapsed">${elapsed(activeSession.startedAt)}</span> elapsed · your sets are saved</div></div><button class="btn primary" data-action="resume-workout">Continue</button></div>`:''}
- ${renderWorkoutList({plans:visiblePlans(),history:state.workoutHistory,session:activeSession,query:planQuery,filter:planFilter,expandedId:planExpandedId,icon:name=>svg(name,'tiny-icon')})}
+ ${renderWorkoutList({plans:visiblePlans(),history:state.workoutHistory,session:activeSession,query:planQuery,filter:planFilter,expandedId:planExpandedId,icon:name=>svg(name,'tiny-icon'),afterNext:weeklyMusclesHtml(state.workoutHistory,today())})}
  ${state.fitnessMode==='basic'?'':onlineWorkoutLibraryView()}
   <div class="section-head"><h2 class="section-title">Recent sessions</h2></div><div class="card">${recent.length?recent.map(w=>`<div class="list-entry"><div class="list-icon">${svg('check')}</div><div style="flex:1"><b>${escapeHtml(w.name)}</b><div class="small muted">${dateDisplay(w.date)} · ${w.sets} working sets</div></div><span class="strong">${w.durationMin} min</span></div>`).join(''):'<p class="muted small">No sessions yet. The barbell is patient, but not that patient.</p>'}</div>`;
 }
@@ -923,7 +936,7 @@ const SETTINGS_PAGES=Object.freeze([
 ]);
 let settingsPage=null;
 let recapMonth=null;
-let youEditing=false;
+let youEditing=false,homeEditing=false;
 function hasPersonalData(){return state.workoutHistory.length+state.food.length+state.weights.length+state.photos.length>0;}
 function backupStatusHtml(){
  const age=backupAge(state.lastExportAt);
@@ -964,13 +977,13 @@ function connectedAppsHtml(){
  if(!st)return `<section class="settings-section settings-page-body"><div class="card"><p class="small muted">Checking connections…</p></div></section>`;
  const h=st.health||{},w=st.watch||{};
  const hState=!h.available&&!h.needsUpdate?['Not available','off']:h.needsUpdate?['Needs update','warn']:h.connected?['Connected','on']:(h.granted||[]).length?['Some data off','warn']:['Not connected','off'];
- const extrasMissing=h.connected&&['weight','heartRate','workouts'].some(k=>!(h.granted||[]).includes(k));
- const reads=[['steps','Steps'],['activeCalories','Active calories'],['weight','Weight'],['heartRate','Heart rate'],['workouts','Workouts from other apps']].map(([k,l])=>`<li class="${(h.granted||[]).includes(k)?'on':''}">${permissionIcon('check')}<span>${l}</span></li>`).join('');
+ const extrasMissing=h.connected&&['weight','heartRate','workouts','sleep'].some(k=>!(h.granted||[]).includes(k));
+ const reads=[['steps','Steps'],['activeCalories','Active calories'],['weight','Weight'],['heartRate','Heart rate'],['workouts','Workouts from other apps'],['sleep','Sleep']].map(([k,l])=>`<li class="${(h.granted||[]).includes(k)?'on':''}">${permissionIcon('check')}<span>${l}</span></li>`).join('');
  return `<section class="settings-section settings-page-body">
  <div class="card conn-card"><div class="conn-head"><span class="conn-icon">${permissionIcon('heart')}</span><div><b>Health Connect</b><small>Also brings in Samsung Health and Google Fit data</small></div>${statusPill(hState[0],hState[1])}</div>
   <ul class="conn-reads">${reads}</ul>
   <p class="small muted conn-meta">Read-only. ${escapeHtml(lastHealthSync())}.</p>
-  ${extrasMissing?`<p class="small conn-meta">New: Recomp can also read your weight, heart rate and workouts from other apps. Tap Allow more to choose.</p>`:''}<div class="conn-actions">${h.connected?`<button class="btn primary" data-action="refresh-steps">${svg('refresh','tiny-icon')} Sync now</button>${extrasMissing?`<button class="btn" data-action="hc-connect">Allow more</button>`:''}`:`<button class="btn primary" data-action="hc-connect">${h.needsUpdate?'Update Health Connect':'Connect'}</button>`}
+  ${extrasMissing?`<p class="small conn-meta">New: Recomp can also read your weight, heart rate, sleep and workouts from other apps. Tap Allow more to choose.</p>`:''}<div class="conn-actions">${h.connected?`<button class="btn primary" data-action="refresh-steps">${svg('refresh','tiny-icon')} Sync now</button>${extrasMissing?`<button class="btn" data-action="hc-connect">Allow more</button>`:''}`:`<button class="btn primary" data-action="hc-connect">${h.needsUpdate?'Update Health Connect':'Connect'}</button>`}
   ${h.available?`<button class="btn" data-action="hc-manage">Manage permissions</button>`:''}
   ${h.connected||(h.granted||[]).length?`<button class="btn ghost danger" data-action="hc-disconnect">Disconnect</button>`:''}</div></div>
  <div class="card conn-card"><div class="conn-head"><span class="conn-icon">${permissionIcon('watch')}</span><div><b>Galaxy Watch</b><small>Workout, rest countdown and heart rate on your wrist</small></div>${statusPill(w.connected?'Connected':'Not connected',w.connected?'on':'off')}</div>
@@ -1241,6 +1254,8 @@ if(modal.type==='measure-wizard')return measureWizard({i:modal.i,values:modal.va
 if(modal.type==='measurement') {const old=state.measurements.at(-1)||{};return modalShell('Body measurements',`${modalField('date','Date',today(),'date','required')}<p class="hint">All body measurements below are in inches. Leave unknown values blank.</p><div class="field-row">${JOURNEY_MEASUREMENTS.map(([key,label])=>[key,label]).map(([k,l])=>modalField(k,l,old[k]??'','number','step="0.1" min="0"')).join('')}</div>`,'form-measurement','Save measurements');}
 if(modal.type==='photo-guide')return photoGuideView();
 if(modal.type==='photo')return modalShell('Add progress photo',`${modalField('date','Photo date',today(),'date','required')}<div class="field"><label class="label">View</label><select class="input" name="view"><option>Front</option><option>Left side</option><option>Right side</option><option>Back</option></select></div><div class="field"><label class="label">Choose photo</label><input class="input" type="file" name="photo" accept="image/*" required/></div><p class="hint">The photo is compressed locally and stored offline. It will only be uploaded if you connect and back up to your own cloud.</p>`,'form-photo','Save photo');
+if(modal.type==='steps')return modalShell('Steps',stepsSheetHtml());
+if(modal.type==='sleep-log'){const p=cleanPlan(state.sleepPlan);return modalShell('Log last night',`<form id="form-sleep" class="stack"><div class="field-row"><div class="field"><label class="label" for="sleep-bed">Went to bed</label><input class="input" id="sleep-bed" name="bed" type="time" value="${sleepClock(p.bed)}" required/></div><div class="field"><label class="label" for="sleep-wake">Woke up</label><input class="input" id="sleep-wake" name="wake" type="time" value="${sleepClock(p.wake)}" required/></div></div><p class="hint">Saved for this morning. A night from Health Connect for the same day replaces it.</p><button class="btn primary block" type="submit">Save night</button></form>`);}
 if(modal.type==='activity'){let a=activityToday();return modalShell('Manual activity entry',`${modalField('steps','Steps today',a.steps,'number','min="0" required')}${modalField('activeCalories','Calories burnt during activity (kcal)',a.activeCalories,'number','min="0" required')}${modalField('date','Date',today(),'date','required')}<p class="hint">Samsung Health/Health Connect automatic import is planned for a native Android development phase.</p>`,'form-activity','Update activity');}
 if(modal.type==='task')return modalShell('Add a daily task',`${modalField('name','Task description','','text','maxlength="100" required')}`,'form-task','Add task');
 if(modal.type==='rest-setting'){let e=state.session.exercises[modal.index];return modalShell('Exercise rest time',`${modalField('seconds','Rest duration (seconds)',e.restSeconds,'number','min="0" max="1800" step="15" required')}`,'form-rest-setting','Save duration');}
@@ -1389,10 +1404,66 @@ function youView(){const tasks=todaysTasks(),now=today(),you=getYouData();
   training:trainingCard(workoutWeeks(state.workoutHistory,now),{streak:weekStreak(state.workoutHistory,now),target}),
   phone:opts=>phoneCard(screenWeek(you.device,now),opts),
   heatmap:renderHeatmap(state.workoutHistory,now),
+  sleep:sleepCardHtml({plan:state.sleepPlan,nights:state.sleep||[],day:now,native:nativeHealthAvailable()}),
   recap:renderMonthRecap(monthRecap(state.workoutHistory,recapMonth||recapKey(now)),{canGoForward:(recapMonth||recapKey(now))<recapKey(now)})
  };
  return renderYouPage({insightsHtml,headerHtml:heading('You.','Small daily wins, without the pressure.'),date:today(),activity:activityToday(),stepGoal:state.goals.steps,dailyTasksTotal:tasks.length,dailyTasksDone:tasks.filter(checkboxDone).length,calendarHtml:youCalendarHtml(),layout:state.preferences?.youLayout||null,editing:youEditing});}
 // v3.30: today's heart rate from Health Connect, when the person allowed it.
+// Point a share of the way along the journey path (by length, to match the dash).
+function journeyPoint(t){
+ const segs=[[[10,70],[70,14],[120,14],[170,44]],[[170,44],[220,74],[270,86],[330,24]]],pts=[];
+ for(const [a,b,c,d] of segs)for(let i=0;i<=60;i++){const u=i/60,v=1-u;pts.push([v*v*v*a[0]+3*v*v*u*b[0]+3*v*u*u*c[0]+u*u*u*d[0],v*v*v*a[1]+3*v*v*u*b[1]+3*v*u*u*c[1]+u*u*u*d[1]]);}
+ const len=[0];for(let i=1;i<pts.length;i++)len.push(len[i-1]+Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]));
+ const goal=Math.max(0,Math.min(1,t))*len.at(-1);let k=len.findIndex(l=>l>=goal);if(k<=0)return {x:pts[0][0],y:pts[0][1]};
+ const f=(goal-len[k-1])/((len[k]-len[k-1])||1);
+ return {x:+(pts[k-1][0]+(pts[k][0]-pts[k-1][0])*f).toFixed(1),y:+(pts[k-1][1]+(pts[k][1]-pts[k-1][1])*f).toFixed(1)};
+}
+// v3.31: steps as a little journey to today's goal, plus this week's bars.
+function stepsSheetHtml(){
+ const goal=Math.max(1,n(state.goals.steps,8000)),day=today(),a=activityToday(),steps=n(a.steps),pct=Math.max(0,Math.min(1,steps/goal));
+ const d=new Date(day+'T12:00:00');d.setDate(d.getDate()-((d.getDay()+6)%7));
+ const week=Array.from({length:7},(_,i)=>{const x=new Date(d);x.setDate(d.getDate()+i);const key=localDateOf(x.getTime());return {key,label:x.toLocaleDateString('en-GB',{weekday:'short'}),steps:n(state.activity.find(r=>r.date===key)?.steps),future:key>day};});
+ const max=Math.max(goal,...week.map(w=>w.steps))*1.08;
+ const counted=week.filter(w=>!w.future&&w.steps>0),avg=counted.length?Math.round(counted.reduce((t,w)=>t+w.steps,0)/counted.length):0,hit=week.filter(w=>w.steps>=goal).length;
+ const left=Math.max(0,goal-steps);
+ const P='M10 70 C70 14, 120 14, 170 44 S270 86, 330 24',pos=journeyPoint(pct);
+ return `<div class="steps-sheet">
+ <p class="steps-big"><b>${num(steps)}</b> <span class="muted">/ ${num(goal)} steps</span></p>
+ <p class="small muted steps-line">${left?`${num(left)} more to your goal${steps?'. Keep going.':''}`:'Goal reached. The flag is yours.'}</p>
+ <div class="steps-journey" style="--pct:${Math.round(pct*100)}%"><svg viewBox="0 0 340 92" aria-hidden="true">
+  <path d="${P}" class="sj-track"/><path d="${P}" class="sj-done" pathLength="100" stroke-dasharray="${(pct*100).toFixed(1)} 100"/>
+  <line x1="330" y1="24" x2="330" y2="2" class="sj-pole"/><path d="M330 3 l13 5 l-13 5z" class="sj-flag"/>
+  <circle cx="${pos.x}" cy="${pos.y}" r="7" class="sj-walker"/>
+ </svg></div>
+ <div class="steps-week" role="img" aria-label="Steps this week: ${week.map(w=>`${w.label} ${w.future?'not yet':num(w.steps)}`).join(', ')}. Goal ${num(goal)}.">
+  <span class="sw-goal" style="bottom:${(goal/max*100).toFixed(1)}%"><em>Goal</em></span>
+  ${week.map(w=>`<span class="sw-col"><span class="sw-bar ${w.key===day?'today':''} ${w.steps>=goal?'hit':''}" style="height:${w.future||!w.steps?0:Math.max(4,w.steps/max*100).toFixed(1)}%"></span><small class="${w.key===day?'today':''}">${escapeHtml(w.label)}</small></span>`).join('')}
+ </div>
+ <p class="small muted steps-stats">${counted.length?`Average ${num(avg)} a day this week · goal hit ${hit} time${hit===1?'':'s'}`:'Your week fills in as your steps come in.'}</p>
+ <div class="row steps-actions">${nativeHealthAvailable()?`<button class="btn" data-action="refresh-steps">${svg('refresh','tiny-icon')} ${stepRefresh?'Syncing…':'Sync now'}</button>`:''}<button class="btn ghost" data-action="activity">Edit today</button></div>
+</div>`;
+}
+// v3.31: the Home water bottle. Tap it for a glass; Undo takes the last one back.
+function waterBottleHtml(w,step){
+ const goal=Math.max(1,n(state.goals.water,2000)),pct=Math.max(0,Math.min(1,w/goal));
+ const glasses=Math.max(1,Math.min(12,Math.ceil(goal/step))),full=Math.min(glasses,Math.floor(w/step+1e-6));
+ const top=Math.round(196-(14+168*pct));
+ const line=w>=goal?'Fully hydrated. Smug, but earned.':w>0?`${num(Math.max(0,goal-w))} ml to go`:'Day one of the water arc.';
+ return `<section class="card water-bottle-card" aria-label="Water">
+ <div class="wb-head"><span class="wb-icon">${svg('water','tiny-icon')}</span><div><h2 class="section-title">Water</h2><p class="small muted">${num(w)} of ${num(goal)} ml · ${line}</p></div>
+ <button type="button" class="btn ghost wb-undo" data-action="water-minus" ${w>0?'':'disabled'} aria-label="Undo the last ${num(step)} ml">↶ Undo</button>
+ <button type="button" class="btn ghost water-settings" data-action="water-config" aria-label="Water amount and goal">${svg('settings')}</button></div>
+ <button type="button" class="wb-bottle" data-action="metric-water" aria-label="Add ${num(step)} ml of water. ${num(w)} of ${num(goal)} ml so far.">
+  <svg viewBox="0 0 120 200" aria-hidden="true"><defs><clipPath id="wb-clip"><path d="M44 12h32v16c0 6 18 12 18 30v120c0 8-6 14-14 14H40c-8 0-14-6-14-14V58c0-18 18-24 18-30z"/></clipPath></defs>
+  <rect x="42" y="3" width="36" height="12" rx="4" class="wb-cap"/>
+  <g clip-path="url(#wb-clip)"><rect width="120" height="200" class="wb-glass"/><g transform="translate(0 ${top})"><path class="wb-water" d="M-60 0 q15 -6 30 0 t30 0 t30 0 t30 0 t30 0 t30 0 v220 h-180z"/></g></g>
+  <path d="M44 12h32v16c0 6 18 12 18 30v120c0 8-6 14-14 14H40c-8 0-14-6-14-14V58c0-18 18-24 18-30z" class="wb-outline"/>
+  <text x="60" y="122" text-anchor="middle" class="wb-ml">${num(w)} ml</text></svg>
+ </button>
+ <div class="wb-drops" aria-hidden="true">${Array.from({length:glasses},(_,i)=>`<i class="${i<full?'on':''}">${svg('water','tiny-icon')}</i>`).join('')}</div>
+ <p class="wb-hint small muted">Tap the bottle for +${num(step)} ml</p>
+</section>`;
+}
 function heartRateLine(hr){
  if(!hr)return '';
  const parts=[hr.resting?`<b>${hr.resting}</b> resting`:'',hr.avg?`<b>${hr.avg}</b> average`:'',hr.max?`<b>${hr.max}</b> peak`:''].filter(Boolean);
@@ -2345,6 +2416,12 @@ case 'export-backup':await exportData();break;
  case 'export-csv':await exportCsv();break;
  case 'import-backup':$('#import-file')?.click();break;
  case 'import-workouts':$('#import-workouts-file')?.click();break;
+ case 'home-customise':homeEditing=!homeEditing;render();if(homeEditing)document.querySelector('.home-layout-editor')?.scrollIntoView({block:'start',behavior:'smooth'});break;
+ case 'home-widget-move':state.preferences=state.preferences||{};state.preferences.homeLayout=moveHomeWidget(state.preferences.homeLayout,el.dataset.widget,Number(el.dataset.delta)||0);await persist();render();break;
+ case 'home-widget-toggle':state.preferences=state.preferences||{};state.preferences.homeLayout=toggleHomeWidget(state.preferences.homeLayout,el.dataset.widget);await persist();render();break;
+ case 'home-widget-reset':if(state.preferences)delete state.preferences.homeLayout;await persist();render();notify('Home reset.');break;
+ case 'sleep-log':modal={type:'sleep-log'};render();break;
+ case 'open-steps':modal={type:'steps'};render();if(nativeHealthAvailable()&&!stepRefresh){stepRefresh=true;syncNativeActivity().catch(console.warn).finally(()=>{stepRefresh=false;if(modal?.type==='steps')render();});}break;
  case 'you-customise':youEditing=!youEditing;render();if(youEditing)document.querySelector('.you-layout-editor')?.scrollIntoView({block:'start',behavior:'smooth'});break;
  case 'you-widget-move':state.preferences=state.preferences||{};state.preferences.youLayout=moveYouWidget(state.preferences.youLayout,el.dataset.widget,Number(el.dataset.delta)||0);await persist();render();break;
  case 'you-widget-toggle':state.preferences=state.preferences||{};state.preferences.youLayout=toggleYouWidget(state.preferences.youLayout,el.dataset.widget);await persist();render();break;
@@ -2432,6 +2509,7 @@ async function onSubmit(form){let data=new FormData(form),id=form.id;
   foodMeal=meal;notify(`Added ${food.name} · ${grams} g`);
  }
  else if(id==='form-food'){let item={id:uid(),date:data.get('date'),name:String(data.get('name')).trim().slice(0,100),meal:data.get('meal')};const basis=String(data.get('basis')||'total'),eaten=n(data.get('grams'));if(basis!=='total'&&!(eaten>0&&eaten<=5000))throw new Error('Enter how many grams you ate');const factor=basis==='100'?eaten/100:basis==='1'?eaten:1;for(let k of ['calories','protein','carbs','fat','fibre']){const raw=n(data.get(k));if(raw<0||raw>100000)throw new Error('Check the nutrition amounts');item[k]=Math.round(raw*factor*10)/10;}if(basis!=='total')item.grams=eaten;if(!item.name)throw new Error('Enter a food name');state.food.push(item);}
+ else if(id==='form-sleep'){const toMin=v=>{const [h,m]=String(v||'').split(':').map(Number);return h*60+m;};const bed=toMin(data.get('bed')),wake=toMin(data.get('wake'));if(!Number.isFinite(bed)||!Number.isFinite(wake))throw new Error('Enter both times');const minutes=((wake-bed)+1440)%1440;if(minutes<60||minutes>16*60)throw new Error('That night looks too short or too long');const date=today();const end=new Date(date+'T'+String(data.get('wake'))+':00').getTime();state.sleep=[...(state.sleep||[]).filter(x=>x.date!==date),{date,start:end-minutes*60000,end,minutes,source:'manual'}].sort((a,b)=>a.date.localeCompare(b.date)).slice(-60);}
  else if(id==='form-weight'){let kg=n(data.get('weight'));if(kg<20||kg>400)throw new Error('Enter a valid body weight');state.weights.push({id:uid(),date:data.get('date'),kg});}
  else if(id==='form-measurement'){let m={id:uid(),date:data.get('date')};for(const [k] of JOURNEY_MEASUREMENTS){let val=data.get(k);m[k]=val===''?'':n(val);}state.measurements.push(m);}
  else if(id==='form-photo'){const file=data.get('photo');if(!(file instanceof File)||!file.size)throw new Error('Choose a photograph');if(file.size>40*1024*1024)throw new Error('Photo is too large (maximum 40 MB)');if(!file.type.startsWith('image/'))throw new Error('Choose an image file');const blob=await makePhotoJpeg(file);await savePhotoBlob(blob,data.get('date'),data.get('view'));return;}
@@ -3107,3 +3185,10 @@ init();
 (()=>{let lastY=0,ticking=false;
  addEventListener('scroll',()=>{if(ticking)return;ticking=true;requestAnimationFrame(()=>{const y=scrollY;if(Math.abs(y-lastY)>6){document.body.classList.toggle('fab-compact',y>lastY&&y>80);lastY=y;}ticking=false;});},{passive:true});
 })();
+
+// v3.31: drag to reorder in Customise Home.
+enableHomeDrag(async order=>{state.preferences=state.preferences||{};state.preferences.homeLayout=setHomeOrder(state.preferences.homeLayout,order);await persist();render();});
+
+// v3.31: drag the moon and sun on the Sleep card. The card already shows the
+// new times, so this only saves them.
+enableSleepDial(async plan=>{state.sleepPlan=cleanPlan(plan);await persist();});
