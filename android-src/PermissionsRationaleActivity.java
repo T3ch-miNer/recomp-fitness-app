@@ -22,8 +22,13 @@ public class PermissionsRationaleActivity extends Activity {
         root.addView(title, new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         TextView description = new TextView(this);
-        description.setText("\nRecomp requests read-only access to daily steps and active calories.\n\n" +
-            "You choose whether to grant permission. Recomp uses this information to update activity tracking. " +
+        description.setText("\nRecomp asks for read-only access to:\n" +
+            "• Steps and active calories, for your activity ring and Steps page\n" +
+            "• Weight, to fill days you haven't weighed in yourself\n" +
+            "• Heart rate and resting heart rate, shown on Home\n" +
+            "• Workouts recorded by other apps, shown in your history and calendar\n" +
+            "• Sleep sessions, for the Sleep card\n\n" +
+            "Steps and active calories are needed for activity sync. Everything else is optional: you choose what to allow, and Recomp never writes to Health Connect. " +
             "The data stays on this device unless you separately opt in to Recomp's private cloud backup. " +
             "You can revoke access at any time in Health Connect settings.\n\n" +
             "Recomp does not sell health or phone usage data.");

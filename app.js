@@ -518,6 +518,24 @@ async function syncHealthExtras(){
  if(x.sleep.length){const before=(state.sleep||[]).length;state.sleep=mergeSleepNights(state.sleep,x.sleep);const added=state.sleep.length-before;if(added>0)notes.push(`${added} night${added===1?'':'s'} of sleep`);}
  return notes.length?' '+notes.join(', ')+'.':'';
 }
+// v3.31.1: a quiet Health Connect sync when the app opens or comes back to the
+// front, at most every 15 minutes. No pop-ups, and typed-in steps are kept.
+let lastQuietHealthSync=0;
+async function quietHealthSync(){
+ if(!nativeHealthAvailable()||stepRefresh||Date.now()-lastQuietHealthSync<15*60e3)return;
+ lastQuietHealthSync=Date.now();
+ try{
+  const date=today(),previous=state.activity.find(x=>x.date===date);
+  const next=await readHealthConnectDay(date);
+  const typed=previous&&previous.source!=='Health Connect'&&(Number(previous.steps)>0||Number(previous.activeCalories)>0);
+  const empty=next.steps===0&&next.activeCalories===0;
+  if(!typed&&!empty)state.activity=mergeDailyActivity(state.activity,next);
+  await syncHealthExtras().catch(err=>console.warn('Health extras',err));
+  await persist();
+  const typing=document.activeElement?.matches?.('input,textarea,select,[contenteditable="true"]');
+  if(!modal&&!typing&&!state.session)render();
+ }catch(err){console.info('Quiet Health Connect sync skipped:',err?.message||err);}
+}
 async function syncNativeActivity(){
  if(!nativeHealthAvailable())throw new Error('Health Connect requires the Recomp Android wrapper. A PWA cannot read it directly.');
  const date=today(),previous=state.activity.find(x=>x.date===date);
@@ -3040,7 +3058,8 @@ async function init(){try{
  loadPhotoUrls().then(()=>{if(tab==='body'&&bodyPanel==='photos')render();}).catch(err=>console.warn('Photos can be opened later:',err));
  // v3.23: on the APK, walk through permissions once, after any welcome screens.
  if(isNativeApp()&&!permissionSetupDone()){let tries=0;const t=window.setInterval(()=>{tries++;if(permissionSetupDone()){window.clearInterval(t);return;}const busy=document.querySelector('#recomp-first-run,#recomp-personal-journey,#recomp-daily-tasks-prompt,.basic-onboarding,.modal-shade,.nf-overlay,.perm-overlay');if(!busy&&state){window.clearInterval(t);openPermissionSetup({onDone:()=>refreshNativeStatus()});}else if(tries>300)window.clearInterval(t);},2000);}
- document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&tab==='settings'&&['connected','permissions'].includes(settingsPage))refreshNativeStatus();});
+ document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&tab==='settings'&&['connected','permissions'].includes(settingsPage))refreshNativeStatus();if(document.visibilityState==='visible')void quietHealthSync();});
+ setTimeout(()=>void quietHealthSync(),2500);
  if(isNativeApp())refreshNativeStatus();
  // v3.28: pick up water and button taps from the home-screen widget.
  if(isNativeApp()){takeWidgetInput();try{const w=window.Capacitor?.Plugins?.RecompWidget;w?.addListener?.('widgetAction',()=>takeWidgetInput());w?.addListener?.('widgetWater',()=>{if(!document.hidden)takeWidgetInput();});}catch{}document.addEventListener('visibilitychange',()=>{if(!document.hidden)takeWidgetInput();});}
