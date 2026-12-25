@@ -77,7 +77,7 @@ export const PERMISSION_STEPS=Object.freeze([
   settings:['Tap Open settings below.','Turn on Allow setting alarms and reminders.','Come back to Recomp. This screen ticks itself off.'],
   done:s=>s.exactAlarms,action:'Open settings'},
  {id:'health',title:'Health Connect',icon:'heart',
-  why:'Reads your daily steps and active calories from Health Connect, which also carries Samsung Health and Google Fit data. You can also let it read your weight, heart rate and workouts from other apps. Nothing is written back.',
+  why:'Reads your daily steps and active calories from Health Connect, which also carries Samsung Health and Google Fit data. You can also let it read your weight, heart rate, sleep and workouts from other apps. Nothing is written back.',
   never:'Read-only. Recomp never writes to Health Connect or shares your health data.',
   done:s=>s.health?.connected,action:'Connect Health Connect',available:s=>s.health?.available||s.health?.needsUpdate},
  {id:'usageAccess',title:'Screen time',icon:'phone',

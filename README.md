@@ -31,7 +31,7 @@ The interesting part is how it uses AI. Every model output, whether a photo-base
 - Body measurements and progress charts
 - Daily targets for calories, macros, fibre, water and steps
 - Insights linking mood, workouts and screen time
-- Optional Android Health Connect sync for steps and active calories
+- Optional Android Health Connect sync: steps and active calories, plus optional weight, heart rate, sleep and other apps' workouts (read-only)
 
 **Personalised plans (Advanced mode)**
 - Builds a readable planning prompt from the user's profile and measurements

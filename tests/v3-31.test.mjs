@@ -68,3 +68,15 @@ test('v3.31: app wiring', async()=>{
  assert.match(kt,/SleepSessionRecord::class/);
  assert.match(py,/android\.permission\.health\.READ_SLEEP/);
 });
+
+test('v3.31.1: quiet Health Connect sync on open and resume, rationale lists every data type', async()=>{
+ const app=await readFile(new URL('../app.js',import.meta.url),'utf8');
+ const java=await readFile(new URL('../android-src/PermissionsRationaleActivity.java',import.meta.url),'utf8');
+ const sw=await readFile(new URL('../sw.js',import.meta.url),'utf8');
+ assert.match(app,/async function quietHealthSync\(\)/);
+ assert.match(app,/Date\.now\(\)-lastQuietHealthSync<15\*60e3/);
+ assert.match(app,/if\(!typed&&!empty\)state\.activity=mergeDailyActivity/,'typed steps are never overwritten quietly');
+ assert.match(app,/if\(document\.visibilityState==='visible'\)void quietHealthSync\(\)/);
+ for(const word of ['Steps and active calories','Weight','Heart rate','Workouts recorded by other apps','Sleep sessions'])assert.ok(java.includes(word),word);
+ assert.match(sw,/'\.\/android-safe-area\.css'/);
+});
